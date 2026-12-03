@@ -1,0 +1,35 @@
+{
+  "name": "coingecko-longtail",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/run-next.mjs dev",
+    "build": "node scripts/run-next.mjs build",
+    "start": "node scripts/run-next.mjs start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^3.2.1",
+    "@types/qrcode": "^1.5.6",
+    "bs58": "^6.0.0",
+    "framer-motion": "^12.12.1",
+    "next": "^15.5.29",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.3.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.25.0",
+    "eslint-config-next": "^15.5.29",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3"
+  }
+}

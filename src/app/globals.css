@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --bg-void: #06080c;
+  --bg-surface: #0b0f16;
+  --bg-elevated: #111824;
+  --border-hairline: #1d2636;
+  --border-strong: #2b374d;
+  --text-primary: #f4f5f7;
+  --text-secondary: #a1adbf;
+  --text-muted: #7c899e;
+  --accent-orange: #f97316;
+  --accent-blue: #0052ff;
+  --accent-green: #22c55e;
+  --accent-red: #ef4444;
+  --accent-amber: #f59e0b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: rgba(249, 115, 22, 0.28);
+  color: var(--text-primary);
+}
+
+input,
+textarea {
+  caret-color: var(--accent-orange);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-orange);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulseSignal {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.signal-dot {
+  animation: pulseSignal 2.6s ease-in-out infinite;
+}
+
+@keyframes glowBuy {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(34, 197, 94, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  }
+}
+
+@keyframes glowSell {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(249, 115, 22, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.corvo-btn-buy,
+.corvo-btn-sell {
+  position: relative;
+  overflow: hidden;
+  transition: transform 140ms ease, filter 160ms ease, opacity 160ms ease;
+}
+
+.corvo-btn-buy {
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 52%, #4ade80 100%);
+  animation: glowBuy 2.8s ease-in-out infinite;
+}
+
+.corvo-btn-sell {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 52%, #f97316 100%);
+  animation: glowSell 2.8s ease-in-out infinite;
+}
+
+.corvo-btn-buy::after,
+.corvo-btn-sell::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  pointer-events: none;
+  animation: shimmerSweep 3.6s ease-in-out infinite;
+}
+
+.corvo-btn-buy:active,
+.corvo-btn-sell:active {
+  transform: scale(0.98);
+}
+
+.corvo-btn-buy:disabled,
+.corvo-btn-sell:disabled {
+  animation: none;
+  box-shadow: none;
+}
+
+.corvo-btn-buy:disabled::after,
+.corvo-btn-sell:disabled::after {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes float3DStage {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes orbScanSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  18%, 82% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.corvo-3d-float {
+  animation: float3DStage 6.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.corvo-orb-scan {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(249, 115, 22, 0.14) 50%,
+    rgba(0, 82, 255, 0.08) 78%,
+    transparent 100%
+  );
+  animation: orbScanSweep 5.8s linear infinite;
+  will-change: transform, opacity;
+}
+
+.corvo-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.corvo-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-void);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+@keyframes corvoTickUp {
+  0% { background-color: rgba(34, 197, 94, 0.38); color: #bbf7d0; }
+  100% { background-color: transparent; }
+}
+@keyframes corvoTickDown {
+  0% { background-color: rgba(239, 68, 68, 0.38); color: #fecaca; }
+  100% { background-color: transparent; }
+}
+.corvo-tick-up { animation: corvoTickUp 1.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.corvo-tick-down { animation: corvoTickDown 1.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes corvoFlowPulse {
+  0% { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(var(--corvo-flow-travel, 520px)); opacity: 0; }
+}
+.corvo-flow-pulse {
+  animation: corvoFlowPulse 4.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  box-shadow: 0 0 12px 2px rgba(249, 115, 22, 0.55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .corvo-tick-up, .corvo-tick-down, .corvo-flow-pulse { animation: none; }
+}

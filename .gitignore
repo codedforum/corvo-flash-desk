@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules
+.next
+dist
+data/
+*.log
+*.tgz
+*.pem
+*.key
+.DS_Store
+._*
