@@ -5,6 +5,13 @@ node_modules
 .next
 dist
 data/
+deploy/
+docs/*
+!docs/screenshots/
+docs/screenshots/*
+!docs/screenshots/[1-4]-*.png
+audit-*.png
+tsconfig.tsbuildinfo
 *.log
 *.tgz
 *.pem

@@ -21,12 +21,30 @@ export function formatPriceUsd(value: number | null | undefined): string {
 export function formatCompactUsd(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "--";
   const abs = Math.abs(value);
+  if (abs < 0.005) return "$0.00";
   const sign = value < 0 ? "-" : "";
   if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
   if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
   if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
   if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
   return `${sign}$${abs.toFixed(2)}`;
+}
+
+/** Format USD amounts for fill audits without dropping sub-cent costs into -$0.00. */
+export function formatAuditUsd(value: number | null | undefined, signed = false): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  const abs = Math.abs(value);
+  if (abs === 0) return "$0.00";
+  const sign = value < 0 ? "-" : signed ? "+" : "";
+  if (abs >= 0.01) {
+    if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
+    if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+    if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+    if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+    return `${sign}$${abs.toFixed(2)}`;
+  }
+  if (abs >= 0.0001) return `${sign}$${abs.toFixed(4)}`;
+  return `${value < 0 ? "-" : ""}<$0.0001`;
 }
 
 export function formatCompactNumber(value: number | null | undefined): string {
@@ -53,6 +71,13 @@ export function formatDateTimeUtc(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "--";
   return d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+}
+
+export function formatShortDateTimeUtc(iso: string | null | undefined): string {
+  if (!iso) return "--";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "--";
+  return d.toISOString().slice(5, 16).replace("T", " ");
 }
 
 export function formatDurationCompact(minutes: number | null | undefined): string {

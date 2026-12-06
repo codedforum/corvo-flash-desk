@@ -45,9 +45,11 @@ const CLASS_BADGE: Record<
 export function WalletRankView({
   initialData,
   initialAddress = "",
+  embedded = false,
 }: {
   initialData: WalletRankData;
   initialAddress?: string;
+  embedded?: boolean;
 }) {
   const [data, setData] = useState<WalletRankData>(initialData);
   const [input, setInput] = useState(
@@ -98,10 +100,12 @@ export function WalletRankView({
 
   return (
     <div className="space-y-5">
-      <AttributionBanner
-        generated={data.generated}
-        subtitle={`Winning cohort benchmark: ${data.cohortStats.totalWinningWallets} winners, ${data.cohortStats.repeatWinners} repeat winners`}
-      />
+      {!embedded && (
+        <AttributionBanner
+          generated={data.generated}
+          subtitle={`Winning cohort benchmark: ${data.cohortStats.totalWinningWallets} winners, ${data.cohortStats.repeatWinners} repeat winners`}
+        />
+      )}
 
       <motion.section
         initial={{ opacity: 1, y: 6 }}
@@ -111,9 +115,15 @@ export function WalletRankView({
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7]">
-              Wallet Rank vs Winning Cohort
-            </h1>
+            {embedded ? (
+              <h2 className="text-lg font-bold tracking-tight text-[#f4f5f7]">
+                Wallet Rank vs Winning Cohort
+              </h2>
+            ) : (
+              <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7]">
+                Wallet Rank vs Winning Cohort
+              </h1>
+            )}
             <p className="mt-1 text-xs text-[#a1adbf]">
               Paste any Solana wallet address to compute its percentile against{" "}
               {data.cohortStats.totalWinningWallets} winning wallets and inspect its per-token
@@ -420,7 +430,7 @@ export function WalletRankView({
                         <td className="px-3 py-2 font-semibold text-[#f4f5f7]">
                           <span className="inline-flex items-center gap-2">
                             <Link
-                              href={`/autopsy?pool=${encodeURIComponent(r.pool)}`}
+                              href={`/study?view=autopsy&pool=${encodeURIComponent(r.pool)}`}
                               className="hover:text-[#f97316] hover:underline"
                             >
                               {r.symbol}

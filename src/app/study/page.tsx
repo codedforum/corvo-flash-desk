@@ -1,10 +1,25 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ResearchLabView, ResearchViewTab } from "@/components/research-lab-view";
 import { DashboardSkeleton, TerminalErrorState } from "@/components/status-states";
-import { StudyView } from "@/components/study-view";
+import { getAutopsyDetail, listAutopsyTokens } from "@/lib/autopsy-service";
 import { SolanaBase58Schema, StudyMatrixQuerySchema } from "@/lib/study-schemas";
-import { getStudyMatrix } from "@/lib/study-service";
+import { getStudyMatrix, getStudyOverview } from "@/lib/study-service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "488-Launch Lab | Corvo Flash",
+  description:
+    "Explore the 488-launch Solana wallet matrix (3,484 wallets across cohorts A, B, C), profit concentration distribution, and 30-second pool autopsies.",
+  alternates: { canonical: "/study" },
+  openGraph: {
+    title: "488-Launch Lab | Corvo Flash",
+    description:
+      "Cohort A/B/C wallet persistence matrix and 30-second dead-token drawdown autopsies powered by CoinGecko Onchain API.",
+    url: "/study",
+  },
+};
 
 async function StudyLoader({
   searchParams,
@@ -24,7 +39,9 @@ async function StudyLoader({
       : { cohort: "all" as const, filter: "all" as const, search: "", token: "", page: 1, perPage: 25 };
 
     const walletParsed = flat.wallet ? SolanaBase58Schema.safeParse(flat.wallet) : null;
+    const initialView: ResearchViewTab = flat.view === "autopsy" ? "autopsy" : "matrix";
 
+    const overview = getStudyOverview();
     const matrix = getStudyMatrix({
       cohort: opts.cohort,
       filter: opts.filter,
@@ -35,9 +52,30 @@ async function StudyLoader({
       selectedWallet: walletParsed?.success ? walletParsed.data : undefined,
     });
 
-    return <StudyView initialData={matrix} />;
+    const autopsyList = await listAutopsyTokens(false);
+    const requestedPool = flat.pool ? flat.pool.trim() : "";
+    const parsedPool = requestedPool ? SolanaBase58Schema.safeParse(requestedPool) : null;
+    const targetPool =
+      parsedPool?.success && autopsyList.tokens.some((t) => t.pool === parsedPool.data)
+        ? parsedPool.data
+        : autopsyList.tokens[0]?.pool ?? null;
+
+    const detailRes = targetPool
+      ? await getAutopsyDetail(targetPool, false).catch(() => null)
+      : null;
+
+    return (
+      <ResearchLabView
+        overview={overview}
+        matrixData={matrix}
+        autopsyTokens={autopsyList.tokens}
+        autopsyDetail={detailRes?.data ?? null}
+        initialView={initialView}
+        initialPool={targetPool}
+      />
+    );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load study matrix";
+    const msg = err instanceof Error ? err.message : "Failed to load 488-Launch Lab";
     return <TerminalErrorState message={msg} />;
   }
 }

@@ -13,10 +13,19 @@ const OUT = path.join(process.cwd(), 'data')
 fs.mkdirSync(OUT, { recursive: true })
 
 let calls = 0
-async function cg(p) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// The pool feed is cheap and the trader feed is one call per token. Throttle so a bigger cohort
+// does not trip a rate limit, and retry the two statuses that mean "later" rather than "no".
+async function cg(p, attempt = 1) {
   calls++
   const r = await fetch(BASE + p, { headers: HEAD })
   const j = await r.json().catch(() => null)
+  if ((r.status === 429 || r.status >= 500) && attempt <= 3) {
+    await sleep(800 * attempt)
+    return cg(p, attempt + 1)
+  }
+  await sleep(180)
   if (!r.ok) return { ok: false, status: r.status, err: j?.status?.error_message, body: j }
   return { ok: true, json: j }
 }
@@ -54,9 +63,17 @@ for (const p of pools) {
 
 const rows = []
 const perToken = []
+let done = 0
 for (const t of tokens) {
-  const r = await cg(`/onchain/networks/solana/tokens/${t.token}/top_traders?sort=realized_pnl_usd_desc`)
+  let r
+  try {
+    r = await cg(`/onchain/networks/solana/tokens/${t.token}/top_traders?sort=realized_pnl_usd_desc`)
+  } catch (e) {
+    r = { ok: false, status: 0 }
+  }
   const traders = r.ok ? findTraders(r.json) : null
+  done++
+  if (done % 25 === 0) console.log('progress', done, '/', tokens.length, 'calls', calls, 'rows', rows.length)
   perToken.push({ ...t, status: r.status, traders: traders ? traders.length : 0 })
   for (const w of traders || []) {
     rows.push({
@@ -95,7 +112,10 @@ for (const r of clean) {
 const wallets = [...byWallet.values()].map((w) => ({ ...w, tokens: w.tokens.size, repeat: w.wins >= 2 }))
 const winners = wallets.filter((w) => w.wins >= 1)
 
-const perTokenStats = perToken.map((t) => {
+const withTraders = perToken.filter((t) => t.traders > 0)
+console.log('tokens with trader data', withTraders.length, 'of', perToken.length)
+
+const perTokenStats = withTraders.map((t) => {
   const rs = clean.filter((r) => r.token === t.token)
   const total = rs.reduce((s, r) => s + Math.max(0, r.realized), 0)
   const top1 = rs.slice().sort((a, b) => b.realized - a.realized)[0]?.realized || 0

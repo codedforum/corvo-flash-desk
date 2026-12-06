@@ -168,10 +168,14 @@ export function AutopsyView({
   initialTokens,
   initialDetail,
   initialGenerated,
+  selectedPool,
+  embedded = false,
 }: {
   initialTokens: AutopsyTokenSummary[];
   initialDetail: AutopsyDetailData | null;
   initialGenerated: string;
+  selectedPool?: string | null;
+  embedded?: boolean;
 }) {
   const [tokens, setTokens] = useState<AutopsyTokenSummary[]>(initialTokens);
   const [detail, setDetail] = useState<AutopsyDetailData | null>(initialDetail);
@@ -217,6 +221,13 @@ export function AutopsyView({
     }
   }
 
+  useEffect(() => {
+    if (selectedPool && selectedPool !== detail?.token.pool) {
+      void selectPool(selectedPool);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPool]);
+
   async function refreshList() {
     setLoadingList(true);
     setError(null);
@@ -247,37 +258,41 @@ export function AutopsyView({
 
   return (
     <div className="space-y-4">
-      <AttributionBanner
-        generated={initialGenerated}
-        subtitle={`Dead-token autopsies: ${drainedCount} drained, ${collapsedCount} collapsed`}
-      />
-
-      <motion.div
-        initial={{ opacity: 1, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="overflow-hidden rounded-lg border border-[#1d2636] bg-[#0b0f16] grid grid-cols-1 items-center gap-4 p-4 sm:p-5 lg:grid-cols-12"
-      >
-        <div className="space-y-1.5 lg:col-span-8">
-          <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7] sm:text-2xl">
-            30-Second Dead-Token Autopsy Cards
-          </h1>
-          <p className="text-xs leading-relaxed text-[#a1adbf] sm:text-sm">
-            Inspect peak liquidity estimates, first observed exit sells, drawdown timestamps, and who left first across {tokens.length} tracked launches.
-          </p>
-        </div>
-        <div className="lg:col-span-4">
-          <Premium3DStage
-            src="/illustrations/autopsy-optics.webp"
-            alt="Optical prism dissecting token launch lifespans"
-            badge="OPTICS"
-            caption="30s Launch Replay"
-            accent="orange"
-            compact
-            priority
+      {!embedded && (
+        <>
+          <AttributionBanner
+            generated={initialGenerated}
+            subtitle={`Dead-token autopsies: ${drainedCount} drained, ${collapsedCount} collapsed`}
           />
-        </div>
-      </motion.div>
+
+          <motion.div
+            initial={{ opacity: 1, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden rounded-lg border border-[#1d2636] bg-[#0b0f16] grid grid-cols-1 items-center gap-4 p-4 sm:p-5 lg:grid-cols-12"
+          >
+            <div className="space-y-1.5 lg:col-span-8">
+              <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7] sm:text-2xl">
+                30-Second Dead-Token Autopsy Cards
+              </h1>
+              <p className="text-xs leading-relaxed text-[#a1adbf] sm:text-sm">
+                Inspect peak liquidity estimates, first observed exit sells, drawdown timestamps, and who left first across {tokens.length} tracked launches.
+              </p>
+            </div>
+            <div className="lg:col-span-4">
+              <Premium3DStage
+                src="/illustrations/autopsy-optics.webp"
+                alt="Optical prism dissecting token launch lifespans"
+                badge="OPTICS"
+                caption="30s Launch Replay"
+                accent="orange"
+                compact
+                priority
+              />
+            </div>
+          </motion.div>
+        </>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <aside className="min-w-0 rounded-md border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4">
@@ -289,7 +304,7 @@ export function AutopsyView({
               type="button"
               onClick={refreshList}
               disabled={loadingList}
-              className="inline-flex items-center gap-1 rounded border border-[#2b374d] bg-[#111824] px-2 py-1 font-mono text-[10px] text-[#a1adbf] hover:border-[#f97316] disabled:opacity-50"
+              className="inline-flex min-h-[28px] items-center gap-1 rounded border border-[#2b374d] bg-[#111824] px-2.5 py-1 font-mono text-[10px] text-[#a1adbf] hover:border-[#f97316] disabled:opacity-50"
             >
               <RefreshIcon className={`h-3 w-3 ${loadingList ? "animate-spin" : ""}`} />
               <span>Live Reserves</span>
@@ -302,7 +317,7 @@ export function AutopsyView({
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded border px-2 py-1 transition-colors ${
+                className={`min-h-[28px] rounded border px-2.5 py-1 transition-colors ${
                   statusFilter === st
                     ? "border-[#f97316]/60 bg-[#f97316]/15 text-[#fb923c]"
                     : "border-[#1d2636] bg-[#06080c] text-[#a1adbf] hover:text-white"
@@ -624,8 +639,8 @@ export function AutopsyView({
                           <td className="px-3 py-2">
                             <span className="inline-flex items-center gap-1.5">
                               <Link
-                                href={`/wallet-rank?address=${encodeURIComponent(w.address)}`}
-                                className="text-[#93c5fd] hover:text-[#f97316] hover:underline"
+                                href={`/audit?tab=rank&wallet=${encodeURIComponent(w.address)}`}
+                                className="inline-flex min-h-[28px] items-center text-[#93c5fd] hover:text-[#f97316] hover:underline"
                               >
                                 {shortAddress(w.address, 5, 4)}
                               </Link>

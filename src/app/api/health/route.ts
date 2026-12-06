@@ -3,6 +3,7 @@ import { withApiGuard } from "@/lib/api-handler";
 import { serverCache } from "@/lib/cache";
 import { getPublicClientSettings } from "@/lib/config";
 import { getSolanaRpcHealth } from "@/lib/solana-rpc";
+import { rpcHealth } from "@/lib/solana-endpoints";
 
 export async function GET(request: NextRequest) {
   return withApiGuard(request, async () => {
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
       timestamp: new Date().toISOString(),
       cache: serverCache.stats(),
       solanaRpc,
+      rpcPool: rpcHealth(),
       settings,
     });
   });

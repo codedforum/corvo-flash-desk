@@ -73,7 +73,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
             </p>
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Link
-                href="/gate"
+                href="/trade?panel=gate"
                 className="inline-flex min-h-[40px] items-center rounded-md border border-[#f97316] bg-[#f97316] px-4 py-2 font-mono text-xs font-bold text-[#06080c]"
               >
                 Test Live Pre-Trade Gate
@@ -145,6 +145,13 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
           </div>
           <p className="text-xs leading-relaxed text-[#a1adbf]">
             We compare what you paid against the average price of other wallets&apos; trades in the exact same second. If none exist, we fall back to the close of the previous 1-second candle. We never grade against the candle your own fill created, because your fill moves that candle and would flatter the score.
+          </p>
+          <p className="text-xs leading-relaxed text-[#a1adbf]">
+            The wallet audit on <Link href="/audit" className="text-[#93c5fd] hover:underline">/audit</Link> applies the same
+            rule to any address: both legs of each swap are valued at the CoinGecko candle for the minute it landed in, and the
+            difference is the cost. Selling out closes a token account and refunds about 0.002 SOL of rent, which is subtracted
+            before the counter leg is valued, so a dust sale cannot read as a profit. Fills under $0.05 are shown and marked dust,
+            never graded.
           </p>
 
           <div className="space-y-2">
@@ -244,8 +251,8 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
             </div>
           </div>
 
-          {data.budget.available && data.budget.creditsRemaining !== null && (
-            <div className="mt-3 rounded border border-[#1d2636] bg-[#06080c] p-3 font-mono text-xs tabular-nums">
+          <div className="mt-3 rounded border border-[#1d2636] bg-[#06080c] p-3 font-mono text-xs tabular-nums">
+            {data.budget.available && data.budget.creditsRemaining !== null ? (
               <div className="flex items-center justify-between">
                 <span className="text-[#a1adbf]">Monthly Credits Remaining</span>
                 <span className="font-bold text-[#22c55e]">
@@ -253,8 +260,15 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
                   {data.budget.monthlyCredits.toLocaleString("en-US")}
                 </span>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#a1adbf]">Server Key Telemetry</span>
+                <span className="font-bold text-[#22c55e]">
+                  {data.budget.available ? "Active (credits redacted publicly)" : "Unavailable"}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

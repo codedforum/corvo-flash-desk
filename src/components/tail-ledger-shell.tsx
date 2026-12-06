@@ -23,57 +23,45 @@ const NAV_ITEMS = [
   {
     href: "/",
     label: "Overview",
-    shortLabel: "Home",
-    group: "Cohort Study",
-    hint: "Repeat-winner rate, concentration, and A to B to C persistence",
+    shortLabel: "Overview",
+    group: "Desk",
+    hint: "Live CoinGecko screener, pre-trade gate demo, and proof fills",
     exact: true,
   },
   {
     href: "/trade",
     label: "Trade Desk",
     shortLabel: "Trade",
-    group: "Execution Desk",
-    hint: "Definitive Flash quotes, wallet signing, caps, and kill switch",
+    group: "Execution",
+    hint: "CoinGecko OHLCV, 7-rule gate, Jupiter and Flash quotes, paper mode",
     exact: false,
   },
   {
-    href: "/gate",
-    label: "Pre-Trade Gate",
-    shortLabel: "Gate",
-    group: "Execution Desk",
-    hint: "Token risk gate, size check, and 1s fill grader",
+    href: "/audit",
+    label: "Audit & Grade",
+    shortLabel: "Audit",
+    group: "Proof",
+    hint: "Wallet fill audit, 1s single-fill grader, and cohort rank",
     exact: false,
   },
   {
     href: "/study",
-    label: "Study Matrix",
-    shortLabel: "Study",
-    group: "Cohort Study",
-    hint: "Wallet by token ledger with bot filter flags",
+    label: "Launch Lab",
+    shortLabel: "Lab",
+    group: "Research",
+    hint: "488 launches, 30s pool autopsies, and 3,484-wallet study matrix",
     exact: false,
   },
-  {
-    href: "/wallet-rank",
-    label: "Wallet Rank",
-    shortLabel: "Rank",
-    group: "Cohort Study",
-    hint: "Rank any Solana address by realized PnL percentile",
-    exact: false,
-  },
-  {
-    href: "/autopsy",
-    label: "Autopsy",
-    shortLabel: "Autopsy",
-    group: "Cohort Study",
-    hint: "30-second dead-token timeline and first exit audit",
-    exact: false,
-  },
+] as const;
+
+const CMD_ITEMS = [
+  ...NAV_ITEMS,
   {
     href: "/methodology",
     label: "Methodology",
     shortLabel: "Rules",
-    group: "Execution Desk",
-    hint: "Gate thresholds, reference price math, and API budget",
+    group: "Specs",
+    hint: "Gate thresholds, reference price math, and bot filter limits",
     exact: false,
   },
 ] as const;
@@ -111,9 +99,9 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
   const looksLikeSolanaAddr = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmedCmd);
 
   const filteredNav = useMemo(() => {
-    if (!trimmedCmd) return NAV_ITEMS;
+    if (!trimmedCmd) return CMD_ITEMS;
     const q = trimmedCmd.toLowerCase();
-    return NAV_ITEMS.filter(
+    return CMD_ITEMS.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
         item.hint.toLowerCase().includes(q) ||
@@ -132,7 +120,7 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-40 border-b border-[#1d2636] bg-[#06080c]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
-          <div className="flex items-center gap-2 min-w-0 lg:gap-3 xl:gap-4">
+          <div className="flex min-w-0 items-center gap-2 lg:gap-3 min-[1400px]:gap-4">
             <Link
               href="/"
               className="flex shrink-0 items-center gap-2 rounded px-1 py-1 text-sm font-semibold tracking-tight transition-colors hover:text-[#f97316]"
@@ -142,45 +130,38 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
                 <span className="font-mono text-xs font-bold tracking-wider uppercase sm:text-sm">
                   CORVO <span className="text-[#f97316]">FLASH</span>
                 </span>
-                <span className="hidden xl:block mt-0.5 font-mono text-[10px] tracking-wide text-[#7c899e]">
+                <span className="hidden min-[1400px]:block mt-0.5 font-mono text-[10px] tracking-wide text-[#7c899e]">
                   SOLANA EXECUTION DESK
                 </span>
               </div>
             </Link>
 
-            <nav aria-label="Primary terminal navigation" className="hidden lg:flex shrink-0 items-center gap-0.5 xl:gap-1 rounded-md border border-[#1d2636] bg-[#0b0f16] p-1">
-              {NAV_ITEMS.map((item, idx) => {
+            <nav aria-label="Primary terminal navigation" className="hidden lg:flex min-w-0 items-center gap-1 rounded-md border border-[#1d2636] bg-[#0b0f16] p-1">
+              {NAV_ITEMS.map((item) => {
                 const isActive = item.exact
                   ? pathname === item.href
                   : pathname.startsWith(item.href);
 
                 return (
-                  <div key={item.href} className="flex items-center">
-                    {idx === 6 && (
-                      <span
-                        className="mx-1 h-4 w-px bg-[#1d2636]"
-                        aria-hidden="true"
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`relative rounded px-2.5 py-1.5 font-mono text-xs font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? "text-[#06080c] font-bold"
+                        : "text-[#a1adbf] hover:text-[#f4f5f7]"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="active-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded bg-[#f97316]"
                       />
                     )}
-                    <Link
-                      href={item.href}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`relative rounded px-2.5 py-1.5 font-mono text-[11px] xl:px-3 xl:text-xs font-medium whitespace-nowrap transition-colors ${
-                        isActive
-                          ? "text-[#06080c] font-bold"
-                          : "text-[#a1adbf] hover:text-[#f4f5f7]"
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="active-nav-pill"
-                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded bg-[#f97316]"
-                        />
-                      )}
-                      <span className="relative z-10">{item.label}</span>
-                    </Link>
-                  </div>
+                    <span className="relative z-10">{item.label}</span>
+                  </Link>
                 );
               })}
             </nav>
@@ -195,7 +176,7 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
             >
               <CommandIcon className="h-4 w-4 text-[#f97316]" />
               <span className="hidden sm:inline">Jump</span>
-              <kbd className="hidden xl:inline rounded border border-[#2b374d] bg-[#06080c] px-1.5 py-0.5 text-[10px] text-[#7c899e]">
+              <kbd className="hidden min-[1400px]:inline rounded border border-[#2b374d] bg-[#06080c] px-1.5 py-0.5 text-[10px] text-[#7c899e]">
                 Cmd+K
               </kbd>
             </button>
@@ -310,21 +291,29 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
                   <div className="mb-2 space-y-1 border-b border-[#1d2636] pb-2">
                     <button
                       type="button"
-                      onClick={() => router.push(`/gate?token=${encodeURIComponent(trimmedCmd)}`)}
+                      onClick={() => router.push(`/trade?panel=gate&token=${encodeURIComponent(trimmedCmd)}`)}
                       className="flex w-full min-h-[44px] items-center justify-between rounded border border-[#f97316]/50 bg-[#f97316]/10 px-3 py-2 text-left font-mono text-xs text-[#fb923c] hover:bg-[#f97316]/20"
                     >
                       <span>Run Pre-Trade Gate on {trimmedCmd.slice(0, 8)}...</span>
-                      <span>/gate</span>
+                      <span>/trade</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/audit?wallet=${encodeURIComponent(trimmedCmd)}`)}
+                      className="flex w-full min-h-[44px] items-center justify-between rounded border border-[#22c55e]/40 bg-[#22c55e]/10 px-3 py-2 text-left font-mono text-xs text-[#86efac] hover:bg-[#22c55e]/20"
+                    >
+                      <span>Audit Wallet Fills {trimmedCmd.slice(0, 8)}...</span>
+                      <span>/audit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        router.push(`/wallet-rank?address=${encodeURIComponent(trimmedCmd)}`)
+                        router.push(`/audit?tab=rank&wallet=${encodeURIComponent(trimmedCmd)}`)
                       }
                       className="flex w-full min-h-[44px] items-center justify-between rounded border border-[#0052FF]/50 bg-[#0052FF]/15 px-3 py-2 text-left font-mono text-xs text-[#93c5fd] hover:bg-[#0052FF]/25"
                     >
                       <span>Rank Solana Wallet {trimmedCmd.slice(0, 8)}...</span>
-                      <span>/wallet-rank</span>
+                      <span>/audit</span>
                     </button>
                   </div>
                 )}
@@ -357,9 +346,9 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Bottom Navigation Rail */}
       <nav
         aria-label="Mobile quick tab bar"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#1d2636] bg-[#06080c]/95 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#1d2636] bg-[#06080c]/95 backdrop-blur-md lg:hidden"
       >
-        {NAV_ITEMS.slice(0, 5).map((item) => {
+        {NAV_ITEMS.map((item) => {
           const isActive = item.exact
             ? pathname === item.href
             : pathname.startsWith(item.href);
@@ -385,23 +374,26 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-3 py-4 font-mono text-[11px] text-[#7c899e] sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#f4f5f7] font-semibold">CORVO FLASH</span>
-            <span>Not financial advice. Non-custodial Solana research &amp; execution tool.</span>
+            <span>Not financial advice. Non-custodial Solana research and execution tool.</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/trade" className="hover:text-[#f97316]">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/trade" className="inline-flex min-h-[28px] items-center px-1 hover:text-[#f97316]">
               Trade Desk
             </Link>
-            <Link href="/gate" className="hover:text-[#f97316]">
-              Pre-Trade Gate
+            <Link href="/audit" className="inline-flex min-h-[28px] items-center px-1 hover:text-[#f97316]">
+              Audit &amp; Grade
             </Link>
-            <Link href="/methodology" className="hover:text-[#f97316]">
+            <Link href="/study" className="inline-flex min-h-[28px] items-center px-1 hover:text-[#f97316]">
+              Launch Lab
+            </Link>
+            <Link href="/methodology" className="inline-flex min-h-[28px] items-center px-1 hover:text-[#f97316]">
               Methodology
             </Link>
             <a
               href="https://www.coingecko.com/en/api"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#f97316] hover:underline"
+              className="inline-flex min-h-[28px] items-center px-1 text-[#f97316] hover:underline"
             >
               Data by CoinGecko API
             </a>

@@ -8,6 +8,7 @@ import {
 } from "@solana/web3.js";
 import bs58 from "bs58";
 import { getConfig } from "./config";
+import { rankedRpcEndpoints, rpcFetch } from "./solana-endpoints";
 
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_SOL_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -40,7 +41,10 @@ function takeFlashRateToken(): boolean {
 
 export function getSolanaConnection(): Connection {
   const cfg = getConfig();
-  return new Connection(cfg.SOLANA_RPC_URL, "confirmed");
+  // Connection accepts a fetch, so balance reads, simulation and sends all fail over through the
+  // ranked pool instead of pinning every wallet call to one node.
+  const primary = rankedRpcEndpoints()[0]?.url ?? cfg.SOLANA_RPC_URL;
+  return new Connection(primary, { commitment: "confirmed", fetch: rpcFetch });
 }
 
 export function getFlashSafetyStatus() {

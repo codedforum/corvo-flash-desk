@@ -101,11 +101,29 @@ async function fetchCgOnchain<T>(pathAndQuery: string): Promise<{ status: number
   }
 }
 
+const STABLE_AUTOPSY_SYMBOLS = new Set([
+  "CASH",
+  "USDC",
+  "USDT",
+  "PYUSD",
+  "EURC",
+  "USDS",
+  "FDUSD",
+  "DAI",
+]);
+
 function classifyDeadStatus(
   reserveUsd: number,
-  priceChange24hPct: number | null
+  priceChange24hPct: number | null,
+  volume24hUsd: number,
+  symbol: string,
+  liveFound: boolean
 ): AutopsyTokenSummary["deadStatus"] {
-  if (reserveUsd < 100) return "DRAINED";
+  const isStable = STABLE_AUTOPSY_SYMBOLS.has(symbol.trim().toUpperCase());
+  if (isStable || !liveFound) {
+    return volume24hUsd >= 5_000 ? "ACTIVE" : "THIN";
+  }
+  if (reserveUsd < 100 && volume24hUsd < 5_000) return "DRAINED";
   if (reserveUsd < 3_000 || (priceChange24hPct !== null && priceChange24hPct <= -75)) {
     return "COLLAPSED";
   }
@@ -161,6 +179,7 @@ export async function listAutopsyTokens(forceRefresh = false): Promise<{
       const summaries: AutopsyTokenSummary[] = study.tokensWithData
         .map((t) => {
           const live = poolMetrics.get(t.pool)?.attributes;
+          const liveFound = Boolean(live);
           const reserveUsd = toFinite(live?.reserve_in_usd);
           const fdvUsd = toNullableFinite(live?.fdv_usd);
           const volume24hUsd = toFinite(live?.volume_usd?.h24);
@@ -168,7 +187,13 @@ export async function listAutopsyTokens(forceRefresh = false): Promise<{
           const priceChange24hPct = toNullableFinite(live?.price_change_percentage?.h24);
           const txns24hBuys = Number(live?.transactions?.h24?.buys ?? 0);
           const txns24hSells = Number(live?.transactions?.h24?.sells ?? 0);
-          const deadStatus = classifyDeadStatus(reserveUsd, priceChange24hPct);
+          const deadStatus = classifyDeadStatus(
+            reserveUsd,
+            priceChange24hPct,
+            volume24hUsd,
+            t.symbol,
+            liveFound
+          );
 
           return {
             token: t.token,
@@ -194,6 +219,11 @@ export async function listAutopsyTokens(forceRefresh = false): Promise<{
           };
         })
         .sort((a, b) => {
+          const aNamed = a.symbol && a.symbol.trim().toUpperCase() !== "N/A" ? 0 : 1;
+          const bNamed = b.symbol && b.symbol.trim().toUpperCase() !== "N/A" ? 0 : 1;
+          if (aNamed !== bNamed) {
+            return aNamed - bNamed;
+          }
           if (rankOrder[a.deadStatus] !== rankOrder[b.deadStatus]) {
             return rankOrder[a.deadStatus] - rankOrder[b.deadStatus];
           }
@@ -302,7 +332,13 @@ export async function getAutopsyDetail(
         timelineCandles[timelineCandles.length - 1]?.close ||
         0;
       const priceChange24hPct = toNullableFinite(live?.price_change_percentage?.h24);
-      const deadStatus = classifyDeadStatus(reserveUsd, priceChange24hPct);
+      const deadStatus = classifyDeadStatus(
+        reserveUsd,
+        priceChange24hPct,
+        volume24hUsd,
+        tokenMeta.symbol,
+        Boolean(live)
+      );
 
       const summary: AutopsyTokenSummary = {
         token: tokenMeta.token,

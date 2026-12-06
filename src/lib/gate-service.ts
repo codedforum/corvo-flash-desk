@@ -7,6 +7,7 @@ import { serverCache } from "./cache";
 import { getConfig } from "./config";
 import { sanitizeHttpsUrl } from "./schemas";
 import { getStudyOverview } from "./study-service";
+import { findPersistedOrSeedFill } from "./proof-fills";
 
 const WSOL_MINT = "So11111111111111111111111111111111111111112";
 
@@ -455,11 +456,10 @@ export async function listGateCandidates(): Promise<{
   attribution: string;
 }> {
   const cfg = getConfig();
-  const study = getStudyOverview();
   const megafilterPath = `/onchain/pools/megafilter?networks=solana&include=base_token&checks=good_gt_score&reserve_in_usd_min=${cfg.MIN_LIQUIDITY_USD}&h24_volume_usd_min=5000`;
 
   const result = await serverCache.getOrFetch(
-    "gate:megafilter:solana:v1",
+    "gate:megafilter:solana:v2",
     30_000,
     async () => {
       const res = await fetchCgJson<{
@@ -479,7 +479,10 @@ export async function listGateCandidates(): Promise<{
         const poolAddr = String(a.address ?? p.id?.split("_").pop() ?? "");
         const baseId = p.relationships?.base_token?.data?.id ?? "";
         const tokenAddr = baseId.split("_").pop() ?? "";
+        const priceUsd = Number(a.base_token_price_usd ?? 0);
+        const liquidityUsd = Number(a.reserve_in_usd ?? 0);
         if (!tokenAddr || !poolAddr || seen.has(tokenAddr)) continue;
+        if (!Number.isFinite(priceUsd) || priceUsd <= 0) continue;
         seen.add(tokenAddr);
 
         const volObj = a.volume_usd as { h24?: unknown } | undefined;
@@ -494,9 +497,9 @@ export async function listGateCandidates(): Promise<{
           name: rawName || symbol,
           pool: poolAddr,
           poolName: rawName || `${symbol} / SOL`,
-          liquidityUsd: Number(a.reserve_in_usd ?? 0),
+          liquidityUsd,
           volume24hUsd: Number(volObj?.h24 ?? 0),
-          priceUsd: Number(a.base_token_price_usd ?? 0),
+          priceUsd,
           priceChange24hPct: toFiniteOrNull(pctObj?.h24),
           buys24h: Number(txObj?.h24?.buys ?? 0),
           sells24h: Number(txObj?.h24?.sells ?? 0),
@@ -505,28 +508,6 @@ export async function listGateCandidates(): Promise<{
           poolUrl: sanitizeHttpsUrl(`${poolBase}/solana/pools/${encodeURIComponent(poolAddr)}`),
         });
         if (items.length >= 12) break;
-      }
-
-      for (const t of study.tokensWithData) {
-        if (seen.has(t.token)) continue;
-        seen.add(t.token);
-        items.push({
-          token: t.token,
-          symbol: t.symbol,
-          name: t.symbol,
-          pool: t.pool,
-          poolName: `${t.symbol} / Cohort ${t.cohort ?? "C"}`,
-          liquidityUsd: 0,
-          volume24hUsd: t.totalProfit,
-          priceUsd: 0,
-          priceChange24hPct: null,
-          buys24h: t.winners,
-          sells24h: t.tracked,
-          createdAt: t.created,
-          source: "cohort",
-          poolUrl: t.poolUrl,
-        });
-        if (items.length >= 20) break;
       }
 
       return items;
@@ -624,14 +605,110 @@ export async function gradePoolFill(input: {
   }>(tradesEndpoint);
   const trades = tradesRes.data?.data ?? [];
   const fill = findTrade(trades, sig);
+  const txBase = cfg.SOLANA_EXPLORER_TX_BASE.replace(/\/+$/, "");
+  const poolBase = cfg.GECKOTERMINAL_POOL_LINK_BASE.replace(/\/+$/, "");
 
   if (!fill) {
+    const saved = findPersistedOrSeedFill(pool, sig);
+    if (!saved) {
+      return {
+        found: false,
+        error: "trade not found in pool feed",
+        pool,
+        sig,
+        fetchedAt: new Date().toISOString(),
+        attribution: "Data by CoinGecko API",
+      };
+    }
+
+    const savedTs = Date.parse(saved.gradedAt);
+    const fillSec = Number.isFinite(savedTs) ? Math.floor(savedTs / 1000) : Math.floor(Date.now() / 1000);
+    const ohlcvRes = await serverCache.getOrFetch(
+      `grade:ohlcv:${pool}:${fillSec}`,
+      cfg.GRADE_CACHE_TTL_MS,
+      async () => {
+        const secPath = `/onchain/networks/solana/pools/${encodeURIComponent(pool)}/ohlcv/second?aggregate=1&before_timestamp=${fillSec + 3}&limit=10&currency=usd`;
+        const sec = await fetchCgJson<{
+          data?: { attributes?: { ohlcv_list?: Array<[number, number, number, number, number, number]> } };
+        }>(secPath);
+        const secList = sec.data?.data?.attributes?.ohlcv_list ?? [];
+        if (secList.length > 0) {
+          return { resolution: "second" as const, list: secList };
+        }
+        const minPath = `/onchain/networks/solana/pools/${encodeURIComponent(pool)}/ohlcv/minute?aggregate=1&before_timestamp=${fillSec + 60}&limit=10&currency=usd`;
+        const min = await fetchCgJson<{
+          data?: { attributes?: { ohlcv_list?: Array<[number, number, number, number, number, number]> } };
+        }>(minPath);
+        const minList = min.data?.data?.attributes?.ohlcv_list ?? [];
+        if (minList.length > 0) {
+          return { resolution: "minute" as const, list: minList };
+        }
+        return { resolution: "none" as const, list: [] as Array<[number, number, number, number, number, number]> };
+      },
+      { allowStaleOnError: true }
+    );
+
+    const candles = ohlcvRes.data.list
+      .map((c) => ({
+        timestamp: Number(c[0]) * 1000,
+        open: Number(c[1]),
+        high: Number(c[2]),
+        low: Number(c[3]),
+        close: Number(c[4]),
+        volumeUsd: Number(c[5]),
+        containsFill:
+          ohlcvRes.data.resolution === "second"
+            ? Number(c[0]) === fillSec
+            : Math.abs(Number(c[0]) - fillSec) < 60,
+      }))
+      .sort((a, b) => a.timestamp - b.timestamp);
+
+    const refPrice =
+      saved.referencePriceUsd ??
+      (candles.length ? candles[candles.length - 1].close : 0);
+    const paidPrice =
+      paid && paid > 0
+        ? paid
+        : saved.paidPriceUsd ??
+          (refPrice > 0
+            ? saved.side === "sell"
+              ? refPrice * (1 - saved.bps / 10_000)
+              : refPrice * (1 + saved.bps / 10_000)
+            : 0);
+
+    const gradedSaved: GradeFillResult = {
+      ok: true,
+      grade: saved.grade as GradeFillResult["grade"],
+      bps: saved.bps,
+      reference: refPrice > 0 ? refPrice : undefined,
+      source: saved.referenceSource === "peer_trades_same_second" ? "peer_trades_same_second" : "previous_1s_candle",
+      peerTrades: saved.peerTrades,
+    };
+
     return {
-      found: false,
-      error: "trade not found in pool feed",
+      found: true,
       pool,
       sig,
-      fetchedAt: new Date().toISOString(),
+      symbol: saved.symbol,
+      fill: {
+        tx_hash: sig,
+        block_timestamp: saved.gradedAt,
+        kind: saved.side,
+        price_from_in_usd: saved.side === "sell" ? paidPrice : undefined,
+        price_to_in_usd: saved.side === "buy" ? paidPrice : undefined,
+        volume_in_usd: saved.volumeUsd ?? 0,
+        from_token_symbol: saved.side === "sell" ? saved.symbol : undefined,
+        to_token_symbol: saved.side === "buy" ? saved.symbol : undefined,
+      },
+      graded: gradedSaved,
+      candleResolution: ohlcvRes.data.resolution,
+      candleDisclaimer:
+        "Restored from the persisted mainnet fill ledger with CoinGecko OHLCV context after the live pool trade stream rolled past this timestamp.",
+      peerPrices: [],
+      candles,
+      txUrl: sanitizeHttpsUrl(`${txBase}/${encodeURIComponent(sig)}`),
+      poolUrl: sanitizeHttpsUrl(`${poolBase}/solana/pools/${encodeURIComponent(pool)}`),
+      fetchedAt: saved.gradedAt,
       attribution: "Data by CoinGecko API",
     };
   }
@@ -703,14 +780,13 @@ export async function gradePoolFill(input: {
     previousCandle,
   });
 
-  const txBase = cfg.SOLANA_EXPLORER_TX_BASE.replace(/\/+$/, "");
-  const poolBase = cfg.GECKOTERMINAL_POOL_LINK_BASE.replace(/\/+$/, "");
+  // Name the token the trader actually acted on. A sell's story is the token that left the wallet,
+  // a buy's is the token that arrived. Reading "to" first labelled every sell with the quote asset.
+  const fromSymbol = typeof fill.from_token_symbol === "string" ? fill.from_token_symbol : "";
+  const toSymbol = typeof fill.to_token_symbol === "string" ? fill.to_token_symbol : "";
   const symbol =
-    typeof fill.to_token_symbol === "string" && fill.to_token_symbol
-      ? fill.to_token_symbol
-      : typeof fill.from_token_symbol === "string" && fill.from_token_symbol
-      ? fill.from_token_symbol
-      : await poolBaseSymbol(pool);
+    (fill.kind === "sell" ? fromSymbol || toSymbol : toSymbol || fromSymbol) ||
+    (await poolBaseSymbol(pool));
 
   return {
     found: true,
@@ -762,16 +838,14 @@ export async function getMethodologyData() {
         };
       }
       const total = Number(r.data.monthly_call_credit ?? 500_000);
-      const used = Number(r.data.current_total_monthly_calls ?? 0);
-      const remaining = Number(r.data.current_remaining_monthly_calls ?? Math.max(0, total - used));
       return {
         available: true,
         plan: r.data.plan ?? "Analyst",
         rpmLimit: Number(r.data.rate_limit_request_per_minute ?? 500),
         monthlyCredits: total,
-        creditsUsed: used,
-        creditsRemaining: remaining,
-        utilizationPct: total > 0 ? Number(((used / total) * 100).toFixed(2)) : 0,
+        creditsUsed: null as number | null,
+        creditsRemaining: null as number | null,
+        utilizationPct: null as number | null,
       };
     },
     { allowStaleOnError: true }

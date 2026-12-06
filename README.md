@@ -18,28 +18,38 @@ Someone about to buy a young Solana pool needs two answers that a normal swap sc
 Corvo Flash answers the first with a gate that controls the buy button and the second with a fill grade
 in basis points.
 
+## Four-surface workspace
+
+- **`/` Overview:** live CoinGecko megafilter pool tape, clickable 7-rule gate preview, headline cohort persistence findings, and recent graded proof fills.
+- **`/trade` Trade Desk:** candlestick chart (`1m` to `1h`), Definitive Flash and Jupiter route quotes, market and limit order execution, inline **Gate Proof & Holders** drawer (`?panel=gate`), SPL approval scanner/revoker, paper mode, portfolio, and PnL share cards.
+- **`/audit` Audit & Grade Hub:** three unified tabs (`?tab=wallet|fill|rank`) covering multi-fill Solana wallet cost auditing, the standalone **1-second Fill Grader**, and **Cohort Rank** lookup across tracked launches.
+- **`/study` 488-Launch Lab:** empirical Solana cohort persistence matrix (`3,484` wallets across cohorts A, B, C), interactive profit-concentration selector, and **30-Second Pool Autopsies** (`?view=autopsy`) showing exit sellers and drawdown timestamps.
+- **`/methodology` Methodology & Stated Limits:** exact thresholds, honest 1-second reference pricing rules, infrastructure bot filters, and CoinGecko Onchain endpoint budget policy.
+
+Legacy paths (`/gate`, `/wallet-rank`, `/autopsy`) redirect cleanly to their unified workspace tabs.
+
 ## Try it in 60 seconds, no wallet
 
 1. Open https://corvoflash.xyz. The live tape lists the Solana pools CoinGecko's megafilter returns right
    now. Click any pool: the seven gate checks run against live CoinGecko data and end in **Buy unlocked**,
-   **Size down** or **Buy locked**.
-2. Press **Trade on the desk**. On `/trade`, tick **Demo Paper Mode** and buy. The whole flow runs with
-   zero mainnet spend.
-3. Open a real graded fill (below) to see the grader on a mainnet signature.
+   **Size down**, or **Buy locked**.
+2. Press **Open Trade Desk**. On `/trade`, toggle **Paper Mode** and simulate a buy. The whole flow runs
+   with zero mainnet spend.
+3. Click any **Grade** pill in the Recent Mainnet Proof Fills strip to inspect its 1-second fill grade on
+   `/audit?tab=fill`.
 
 ## Proof: real mainnet fills, graded
 
-Both are small sells signed from the desk and routed by Jupiter. Each is graded against the pool the swap
-actually touched, found from the transaction's own accounts.
+Mainnet swaps signed from the desk are routed and then graded against the exact pool touched in the transaction.
 
 | Token | Side | Pool | Result | Grade |
 | --- | --- | --- | --- | --- |
 | BLZE | sell | BLZE / bSOL (Meteora) | 60 bps worse than market | B |
 | PENGU | sell | PENGU / SOL (PancakeSwap v3) | 16 bps better than market | A |
 
-- BLZE: [graded](https://corvoflash.xyz/gate?pool=G9gb8MqiSaCJVASckYeK6hw8v4qfwX8ma2Mpywn2qas1&sig=2eYs6mEQ7iU899ERe2r956sCnHkYRyZ5REccsuR1naQzqtxT65oRoS7qjqN9qZiBWZn52nsXyT9njCCNJSH2LQmD),
+- BLZE: [graded](https://corvoflash.xyz/audit?tab=fill&pool=G9gb8MqiSaCJVASckYeK6hw8v4qfwX8ma2Mpywn2qas1&sig=2eYs6mEQ7iU899ERe2r956sCnHkYRyZ5REccsuR1naQzqtxT65oRoS7qjqN9qZiBWZn52nsXyT9njCCNJSH2LQmD),
   [transaction](https://orbmarkets.io/tx/2eYs6mEQ7iU899ERe2r956sCnHkYRyZ5REccsuR1naQzqtxT65oRoS7qjqN9qZiBWZn52nsXyT9njCCNJSH2LQmD)
-- PENGU: [graded](https://corvoflash.xyz/gate?pool=4DRwovSL7X4gWN94CrZQrDvgY2ytdMveWDHQU6LEGWg3&sig=f9k3rSjNrezrJzGds32Zhz6unGYWPyGZFSKPs7DY91zJF6TDqbJEmxSF1g7QJDXD5LejnwhVYucrFWZJdPaz6h9),
+- PENGU: [graded](https://corvoflash.xyz/audit?tab=fill&pool=4DRwovSL7X4gWN94CrZQrDvgY2ytdMveWDHQU6LEGWg3&sig=f9k3rSjNrezrJzGds32Zhz6unGYWPyGZFSKPs7DY91zJF6TDqbJEmxSF1g7QJDXD5LejnwhVYucrFWZJdPaz6h9),
   [transaction](https://orbmarkets.io/tx/f9k3rSjNrezrJzGds32Zhz6unGYWPyGZFSKPs7DY91zJF6TDqbJEmxSF1g7QJDXD5LejnwhVYucrFWZJdPaz6h9)
 
 **How the grade is computed** (`lib/grade.mjs`): the reference is the average price of other wallets'
@@ -48,9 +58,32 @@ so a fill never benchmarks against itself. The cost is signed by side: a buy abo
 sell below it are both positive (you did worse). A is 25 bps or better, B up to 75, C up to 150, D beyond.
 If CoinGecko has no `second` candles for the pool, the grader falls back to `minute` and says so.
 
+## After the trade, for any wallet
+
+The desk grades its own fills. `/audit` grades anyone's, applying the same rule wider: paste a Solana
+wallet and every two-leg swap is valued at the market price for the minute it landed in, from CoinGecko
+candles. The difference between what was paid and what was received, both at market, is what the trade
+cost. Network and priority fees are counted separately, because they are not a market cost.
+
+- **Live:** https://corvoflash.xyz/audit?wallet=6FE294omNqwoL6Bb9KGSdMisaBYGYoKESSY9JjK5L7w6
+- **Route:** `GET /api/audit?wallet=<address>&limit=6|12|18|25`
+- **Extra endpoints:** `/onchain/networks/solana/tokens/{mint}/ohlcv/minute` and `/hour` for the market
+  reference and the 5 minute, 1 hour, and 24 hour move after each fill, plus `/coins/solana/market_chart/range`
+  for the SOL leg.
+- **Rent is handled.** Selling an entire position closes its token account and refunds about 0.002 SOL.
+  That refund is subtracted before the counter leg is valued, so a dust sale does not read as a profit.
+  Fills under $0.05 are reported and marked dust, never graded.
+
+```
+what you paid, at market    minus    what you received, at market    =  cost
+cost / what you paid        x 10000                                  =  bps
+```
+
+The same letter thresholds apply: A to 25 bps, B to 75, C to 150, D beyond.
+
 ## The gate
 
-Gate is our rule. Fields are CoinGecko. Every threshold comes from the environment, never from code.
+Gate is our rule. Fields are CoinGecko. Every threshold comes from server environment variables, never hardcoded constants.
 
 | Check | Source field | Default limit |
 | --- | --- | --- |
@@ -68,20 +101,20 @@ CoinGecko's token price; a gap above `QUOTE_GAP_SIZE_DOWN_BPS` (100) turns the v
 ## How the CoinGecko API is used
 
 Analyst plan, server side only. The key never reaches the browser: every call goes through one
-server-side helper (`fetchCgJson` in `src/lib/gate-service.ts`) behind a shared in-memory cache, so the
-tape costs the same two calls a minute however many people have it open.
+server-side helper (`fetchCgJson` in `src/lib/gate-service.ts`) behind request coalescing and explicit
+TTL caching.
 
 | Endpoint | What it decides |
 | --- | --- |
-| `/onchain/pools/megafilter?networks=solana&checks=good_gt_score` | The live tape of candidate pools on the home page and the desk |
+| `/onchain/pools/megafilter?networks=solana&checks=good_gt_score` | The live tape of candidate pools on `/` and `/trade` |
 | `/onchain/networks/solana/tokens/{mint}/info` | Mint and freeze authority, developer holding, GT score, holder count |
 | `/onchain/networks/solana/tokens/{mint}/top_holders` | Top 10 concentration with the pool itself removed |
 | `/onchain/networks/solana/tokens/{mint}/pools` | The pool to trade and its depth |
 | `/onchain/simple/networks/solana/token_price/{mint}` | Reference price for the route quote gap in bps |
 | `/onchain/networks/solana/pools/{pool}/trades` | Finds the signature and same-second peer trades for grading |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/second` (and `minute`) | The 1-second candle reference, and the desk chart (1m to 1h) |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/second` (and `minute`) | The 1-second candle reference, and the desk chart (`1m` to `1h`) |
 | `/onchain/search/pools` | Token search on the desk, merged with Definitive Flash search |
-| `/onchain/networks/solana/tokens/{mint}/top_traders` | The cohort study on `/study`, `/wallet-rank` and `/autopsy` |
+| `/onchain/networks/solana/tokens/{mint}/top_traders` | The cohort study, wallet rank, and exit seller timelines on `/study` |
 | `/onchain/networks/solana/pools?page=` | Builds the study cohort in launch order |
 
 "Data by CoinGecko API" is shown on every screen and on every share card.
@@ -89,21 +122,14 @@ tape costs the same two calls a minute however many people have it open.
 ## How Solana is used
 
 - **Transactions:** market and limit swaps are built server side (Definitive Flash, with Jupiter as the
-  second route) and signed in the user's own wallet through Wallet Standard: Phantom, Solflare, Backpack
+  second route) and signed in the user's own wallet through Wallet Standard: Phantom, Solflare, Backpack,
   or OKX.
 - **Token accounts:** exact-amount SPL approvals for Flash, plus a scanner that finds old delegations and
   revokes them.
-- **Reads:** SOL, SPL and Token-2022 balances over Solana RPC for the portfolio, and transaction lookups
-  for grading.
-- **Safety in front of the button:** per-trade cap, daily cap, max slippage and a kill switch, all from the
-  environment.
-
-## Built from 1 December 2026
-
-This repository was started for the hackathon. New in it: the pre-trade gate and its tests, the
-side-aware 1-second fill grader, the live megafilter tape and click-to-gate section on the home page, the
-`/trade` desk (chart, routes, market and limit orders, approvals, portfolio, deposit, paper mode, share
-cards), and the cohort study pages. Order routing uses the public Definitive Flash and Jupiter APIs.
+- **Reads:** SOL, SPL, and Token-2022 balances over Solana RPC for the portfolio, and transaction lookups
+  for grading and wallet auditing.
+- **Safety in front of the button:** per-trade cap, daily cap, max slippage, and a kill switch configured via
+  environment variables.
 
 ## Run it
 
@@ -111,15 +137,14 @@ Node 20 or newer.
 
 ```bash
 npm install
-cp .env.example .env          # add CG_API_KEY (Analyst). Leave FLASH_SUBMIT_ENABLED=false to stay paper only
-node scripts/collect.mjs 80 4 # optional: builds data/study.json for the study pages
+cp .env.example .env          # add CG_API_KEY (Analyst). Leave FLASH_SUBMIT_ENABLED=false for paper mode
+node scripts/collect.mjs 80 4 # optional: builds data/study.json for the study lab
 npm run build && npm start    # http://127.0.0.1:3200
-npm test                      # gate, grader and bot filter tests
+npm test                      # audit, botfilter, gate, proof-fills, and rpc-rank tests
 ```
 
-The gate, tape, grader and paper desk need only `CG_API_KEY`. Live order submission additionally needs
-`FLASH_API_KEY` and `FLASH_SUBMIT_ENABLED=true`. Without `data/study.json` the home page still shows the live
-tape and gate, and the study pages explain how to build the file.
+The gate, tape, grader, wallet audit, and paper desk need only `CG_API_KEY`. Live order submission
+additionally needs `FLASH_API_KEY` and `FLASH_SUBMIT_ENABLED=true`.
 
 ## Screenshots
 

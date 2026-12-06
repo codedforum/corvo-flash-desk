@@ -1,6 +1,7 @@
 import "server-only";
 import { serverCache } from "./cache";
 import { getConfig } from "./config";
+import { noteRpcFail, noteRpcOk, rankedRpcEndpoints } from "./solana-endpoints";
 
 interface RpcJsonResponse<T> {
   result?: T;
@@ -19,11 +20,7 @@ async function callSolanaRpcWithFailover<T>(
   params: unknown[] = []
 ): Promise<{ endpointLabel: string; result: T; latencyMs: number } | null> {
   const cfg = getConfig();
-  const endpoints: Array<{ label: string; url: string }> = [
-    { label: "PRIMARY", url: cfg.SOLANA_RPC_URL },
-    { label: "FALLBACK_1", url: cfg.SOLANA_RPC_FALLBACK_1 },
-    { label: "FALLBACK_2", url: cfg.SOLANA_RPC_FALLBACK_2 },
-  ];
+  const endpoints = rankedRpcEndpoints().map((e) => ({ label: e.label ?? "RPC", url: e.url }));
 
   for (const endpoint of endpoints) {
     const started = Date.now();
@@ -37,17 +34,19 @@ async function callSolanaRpcWithFailover<T>(
         cache: "no-store",
         signal: controller.signal,
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        noteRpcFail(endpoint.url, response.status);
+        continue;
+      }
       const json = (await response.json()) as RpcJsonResponse<T>;
       if (json.result !== undefined) {
-        return {
-          endpointLabel: endpoint.label,
-          result: json.result,
-          latencyMs: Date.now() - started,
-        };
+        const latencyMs = Date.now() - started;
+        noteRpcOk(endpoint.url, latencyMs);
+        return { endpointLabel: endpoint.label, result: json.result, latencyMs };
       }
+      noteRpcFail(endpoint.url, response.status);
     } catch {
-      // Try next configured fallback endpoint
+      noteRpcFail(endpoint.url, 0);
     } finally {
       clearTimeout(timer);
     }
@@ -62,8 +61,9 @@ export async function getSolanaRpcHealth(): Promise<SolanaRpcHealth> {
   const { data } = await serverCache.getOrFetch("rpc:solana:slot", cfg.CACHE_TTL_MS, async () => {
     const res = await callSolanaRpcWithFailover<number>("getSlot");
     if (res && typeof res.result === "number") {
+      // The pool is ranked, so any answer is healthy. The label says which node served it.
       return {
-        status: res.endpointLabel === "PRIMARY" ? ("OK" as const) : ("DEGRADED" as const),
+        status: "OK" as const,
         activeEndpointLabel: res.endpointLabel,
         slot: res.result,
         latencyMs: res.latencyMs,

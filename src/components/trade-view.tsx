@@ -16,6 +16,7 @@ import {
   ShieldLockIcon,
 } from "./icons";
 import { SourceRequestBadge } from "./source-badge";
+import { DeskBrainPanel } from "./desk-brain-panel";
 import { Premium3DStage } from "./visuals";
 import { formatCompactUsd, formatDateTimeUtc, formatFillBps, formatGateCheckValue, formatPriceUsd, shortAddress } from "./format";
 import { orbAddressUrl, orbTokenUrl, orbTxUrl } from "@/lib/orb";
@@ -32,6 +33,16 @@ import {
   listSolanaWalletOptions,
   WalletOptionItem,
 } from "@/lib/solana-wallet";
+
+const SHORT_GATE_LABELS: Record<string, string> = {
+  mint_authority: "Mint auth",
+  freeze_authority: "Freeze auth",
+  top10: "Top 10",
+  dev_holding: "Dev share",
+  pool_age: "Pool age",
+  liquidity: "Liquidity",
+  size_vs_depth: "Size / depth",
+};
 
 interface SafetyStatus {
   configured: boolean;
@@ -249,6 +260,8 @@ function PoolTerminalChart({
                 {formatCandleClock(activeCandle.timestamp)}
               </span>
             </div>
+          ) : loading ? (
+            <span className="text-[11px] text-[#a1adbf]">Loading OHLCV candles...</span>
           ) : (
             <span className="text-[11px] text-[#7c899e]">Select a token pool to load OHLCV</span>
           )}
@@ -475,6 +488,7 @@ export function TradeView({
   initialFills,
   initialToken = "",
   initialSize = 100,
+  initialGateOpen = false,
 }: {
   initialCandidates: GateCandidateItem[];
   initialSafety: SafetyStatus;
@@ -482,9 +496,11 @@ export function TradeView({
   initialFills: PersistedFillRecord[];
   initialToken?: string;
   initialSize?: number;
+  initialGateOpen?: boolean;
 }) {
   const defaultCand = initialCandidates[0];
   const [tokenInput, setTokenInput] = useState(initialToken || defaultCand?.token || WSOL_MINT);
+  const [gateProofOpen, setGateProofOpen] = useState(initialGateOpen);
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [sizeInput, setSizeInput] = useState(String(initialSize));
   const [sellQtyInput, setSellQtyInput] = useState("");
@@ -796,7 +812,6 @@ export function TradeView({
       if (walletAddress) refreshOrders(walletAddress);
     }, 15_000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [livePulse, gateResult?.pool, chartTf, walletAddress]);
 
   // Debounced auto-quote when pair, side, size, mode, or slippage changes
@@ -1868,30 +1883,6 @@ export function TradeView({
                 );
               })}
             </div>
-
-            <div className="hidden lg:flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab("portfolio")}
-                className="rounded border border-[#1d2636] bg-[#06080c] px-2.5 py-1 text-[11px] font-semibold text-[#f4f5f7] hover:border-[#f97316]"
-              >
-                Portfolio
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("deposit")}
-                className="rounded border border-[#0052FF]/60 bg-[#0052FF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#93c5fd] hover:bg-[#0052FF]/25"
-              >
-                Deposit
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("card")}
-                className="rounded border border-[#f97316]/60 bg-[#f97316]/15 px-2.5 py-1 text-[11px] font-semibold text-[#fb923c] hover:bg-[#f97316] hover:text-[#06080c]"
-              >
-                PnL Card
-              </button>
-            </div>
           </div>
 
           {/* Search SOL tokens live from Definitive Flash + CoinGecko */}
@@ -2100,12 +2091,26 @@ export function TradeView({
                     : "Enter a token mint"}
                 </span>
               </div>
-              <Link
-                href={`/gate?token=${encodeURIComponent(tokenInput.trim())}`}
-                className="font-mono text-[11px] text-[#93c5fd] hover:underline"
-              >
-                Full Gate &amp; 1s Fill Grader
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGateProofOpen((v) => !v)}
+                  aria-expanded={gateProofOpen}
+                  className="inline-flex min-h-[28px] items-center rounded border border-[#2b374d] bg-[#06080c] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#fb923c] hover:border-[#f97316]"
+                >
+                  {gateProofOpen ? "Hide Gate Proof" : "Gate Proof & Holders"}
+                </button>
+                <Link
+                  href={
+                    gateResult?.pool
+                      ? `/audit?tab=fill&pool=${encodeURIComponent(gateResult.pool)}`
+                      : "/audit?tab=fill"
+                  }
+                  className="inline-flex min-h-[28px] items-center px-1.5 font-mono text-[11px] text-[#93c5fd] hover:underline"
+                >
+                  1s Fill Grader
+                </Link>
+              </div>
             </div>
 
             {gateError && (
@@ -2124,7 +2129,7 @@ export function TradeView({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 text-[10px] text-[#8c98ad]">
-                      <span className="truncate">{chk.id.replace(/_/g, " ")}</span>
+                      <span className="truncate">{SHORT_GATE_LABELS[chk.id] ?? chk.id.replace(/_/g, " ")}</span>
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                           chk.pass ? "bg-[#22c55e]" : "bg-[#ef4444]"
@@ -2136,6 +2141,108 @@ export function TradeView({
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {gateProofOpen && gateResult && (
+              <div className="mt-3 space-y-3 border-t border-[#1d2636] pt-3">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                  <div className="overflow-x-auto rounded border border-[#1d2636] bg-[#06080c] lg:col-span-7">
+                    <table className="w-full text-left font-mono text-[11px]">
+                      <thead className="border-b border-[#1d2636] text-[10px] uppercase text-[#7c899e]">
+                        <tr>
+                          <th className="px-2.5 py-2">Rule</th>
+                          <th className="px-2.5 py-2">Status</th>
+                          <th className="px-2.5 py-2">Value</th>
+                          <th className="px-2.5 py-2">Limit</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#1d2636] tabular-nums">
+                        {gateResult.checks.map((c) => (
+                          <tr key={c.id}>
+                            <td className="px-2.5 py-1.5 font-sans text-[#f4f5f7]">{c.label}</td>
+                            <td className="px-2.5 py-1.5">
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                                  c.pass
+                                    ? "border-[#22c55e]/50 bg-[#22c55e]/15 text-[#86efac]"
+                                    : "border-[#ef4444]/60 bg-[#ef4444]/15 text-[#fca5a5]"
+                                }`}
+                              >
+                                {c.pass ? "PASS" : "FAIL"}
+                              </span>
+                            </td>
+                            <td className="px-2.5 py-1.5 text-[#f4f5f7]">
+                              {c.value !== null && c.value !== undefined ? String(c.value) : "--"}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-[#7c899e]">
+                              {c.limit !== null && c.limit !== undefined ? String(c.limit) : "--"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="rounded border border-[#1d2636] bg-[#06080c] p-3 lg:col-span-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold uppercase text-[#93c5fd]">
+                        Top Holders (Ex-Pool {gateResult.top10ExPoolPct !== null ? `${gateResult.top10ExPoolPct.toFixed(1)}%` : "--"})
+                      </span>
+                      {gateResult.poolUrl && (
+                        <a
+                          href={gateResult.poolUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[28px] items-center gap-1 px-1 font-mono text-[10px] text-[#93c5fd] hover:underline"
+                        >
+                          <span>GeckoTerminal</span>
+                          <ExternalLinkIcon className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                    </div>
+                    {gateResult.topHolders.length === 0 ? (
+                      <p className="mt-2 font-mono text-[11px] text-[#7c899e]">
+                        Top holder breakdown unavailable for this mint.
+                      </p>
+                    ) : (
+                      <div className="mt-2 space-y-1.5 font-mono text-[11px] tabular-nums">
+                        {gateResult.topHolders.slice(0, 6).map((h, i) => (
+                          <div key={`${h.address}-${i}`} className="flex items-center justify-between gap-2">
+                            <a
+                              href={orbAddressUrl(h.address)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="truncate text-[#a1adbf] hover:text-[#93c5fd] hover:underline"
+                            >
+                              {shortAddress(h.address, 5, 4)}
+                              {h.isPool && (
+                                <span className="ml-1.5 rounded border border-[#0052FF]/50 bg-[#0052FF]/15 px-1 text-[9px] text-[#93c5fd]">
+                                  POOL
+                                </span>
+                              )}
+                            </a>
+                            <span className="font-bold text-[#f4f5f7]">{h.percentage.toFixed(2)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <DeskBrainPanel
+                  mode="gate"
+                  subject={gateResult.symbol}
+                  facts={{
+                    token: gateResult.token,
+                    verdictStatus: gateResult.verdictStatus,
+                    sizeUsd: gateResult.sizeUsd,
+                    poolLiquidity: gateResult.poolLiquidity,
+                    top10ExPoolPct: gateResult.top10ExPoolPct,
+                    failedRules: gateResult.failed,
+                    quoteGapBps: gateResult.quoteCheck.gapBps,
+                  }}
+                />
               </div>
             )}
             </div>
@@ -2339,7 +2446,7 @@ export function TradeView({
                                     Orb
                                   </a>
                                   <Link
-                                    href={`/gate?sig=${encodeURIComponent(ord.signature)}`}
+                                    href={`/audit?tab=fill&sig=${encodeURIComponent(ord.signature)}`}
                                     className="text-[#f97316] hover:underline"
                                   >
                                     Grade
@@ -2456,7 +2563,7 @@ export function TradeView({
                                 Orb Tx
                               </a>
                               <Link
-                                href={`/gate?pool=${encodeURIComponent(
+                                href={`/audit?tab=fill&pool=${encodeURIComponent(
                                   gateResult?.pool || ""
                                 )}&sig=${encodeURIComponent(tr.signature)}`}
                                 className="text-[#f97316] hover:underline"
@@ -2947,7 +3054,7 @@ export function TradeView({
                         No graded fills persisted yet.
                       </div>
                       <p className="text-[11px] leading-relaxed">
-                        Grade any swap signature from Pool Tape or the /gate 1s Fill Grader to record slippage in bps and earn an A to D score card.
+                        Grade any swap signature from Pool Tape or the Audit 1s Fill Grader to record slippage in bps and earn an A to D score card.
                       </p>
                     </div>
                   </div>
@@ -2959,7 +3066,7 @@ export function TradeView({
                         className="flex items-center justify-between gap-2 rounded border border-[#1d2636] bg-[#0b0f16] px-3 py-2 hover:border-[#f97316]"
                       >
                         <Link
-                          href={`/gate?pool=${encodeURIComponent(f.pool)}&sig=${encodeURIComponent(
+                          href={`/audit?tab=fill&pool=${encodeURIComponent(f.pool)}&sig=${encodeURIComponent(
                             f.sig
                           )}`}
                           className="min-w-0 flex-1"
@@ -3459,7 +3566,7 @@ export function TradeView({
                     type="button"
                     disabled={bps > safety.maxSlippageBps}
                     onClick={() => setUserSlippageBps(String(bps))}
-                    className={`rounded border py-1 text-[10px] font-semibold tabular-nums ${
+                    className={`min-h-[28px] rounded border py-1 text-[10px] font-semibold tabular-nums ${
                       Number(userSlippageBps) === bps
                         ? "border-[#f97316] bg-[#f97316]/15 text-[#fb923c]"
                         : "border-[#1d2636] bg-[#0b0f16] text-[#a1adbf] hover:border-[#2b374d]"
@@ -3503,7 +3610,7 @@ export function TradeView({
                       href={orbTokenUrl(tokenInput.trim())}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[#93c5fd] hover:underline"
+                      className="inline-flex min-h-[28px] items-center px-1 text-[#93c5fd] hover:underline"
                     >
                       Orb Token
                     </a>
@@ -3511,7 +3618,7 @@ export function TradeView({
                       type="button"
                       onClick={() => runGate(tokenInput, sizeUsdNumeric || 100)}
                       disabled={gateLoading}
-                      className="text-[#f97316] hover:underline"
+                      className="inline-flex min-h-[28px] items-center px-1 text-[#f97316] hover:underline"
                     >
                       {gateLoading ? "Checking..." : "Re-Check Gate"}
                     </button>
@@ -3536,27 +3643,14 @@ export function TradeView({
         </aside>
       </div>
 
-      {/* STICKY ANIMATED GLOW MOBILE BUY / SELL EXECUTION DOCK (< lg), cleanly above 52px Mobile Nav */}
-      <div className="lg:hidden fixed inset-x-0 bottom-[53px] z-40 border-t border-[#2b374d] bg-[#06080c]/95 px-3 py-2 backdrop-blur-md shadow-[0_-10px_28px_rgba(0,0,0,0.78)]">
+      {/* STICKY ANIMATED GLOW MOBILE BUY / SELL EXECUTION DOCK (< lg), hidden on Trade Ticket so primary CTA is unobstructed */}
+      {mobilePane !== "trade" && (
+        <div className="lg:hidden fixed inset-x-0 bottom-[53px] z-40 border-t border-[#2b374d] bg-[#06080c]/95 px-3 py-2 backdrop-blur-md shadow-[0_-10px_28px_rgba(0,0,0,0.78)]">
         <div className="mx-auto grid max-w-lg grid-cols-2 gap-2.5 font-mono text-xs">
           <button
             type="button"
             disabled={execLoading && side === "buy"}
             onClick={() => {
-              if (
-                mobilePane === "trade" &&
-                side === "buy" &&
-                quoteData &&
-                quoteData.side === "buy" &&
-                gateResult?.pass
-              ) {
-                if (!paperMode && (!walletAddress || walletKind === "telegram")) {
-                  setWalletModalOpen(true);
-                  return;
-                }
-                executeTrade();
-                return;
-              }
               setSide("buy");
               setQuoteData(null);
               setQuoteError(null);
@@ -3570,11 +3664,7 @@ export function TradeView({
           >
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#06080c] animate-pulse" />
-              <span className="uppercase tracking-wide">
-                {mobilePane === "trade" && side === "buy" && quoteData?.side === "buy" && gateResult?.pass
-                  ? `Buy ${gateResult?.symbol || "TOK"}`
-                  : "Buy"}
-              </span>
+              <span className="uppercase tracking-wide">Buy</span>
             </span>
             <span className="rounded bg-[#06080c]/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
               ${sizeInput || "100"}
@@ -3585,19 +3675,6 @@ export function TradeView({
             type="button"
             disabled={execLoading && side === "sell"}
             onClick={() => {
-              if (
-                mobilePane === "trade" &&
-                side === "sell" &&
-                quoteData &&
-                quoteData.side === "sell"
-              ) {
-                if (!paperMode && (!walletAddress || walletKind === "telegram")) {
-                  setWalletModalOpen(true);
-                  return;
-                }
-                executeTrade();
-                return;
-              }
               setSide("sell");
               setQuoteData(null);
               setQuoteError(null);
@@ -3609,11 +3686,7 @@ export function TradeView({
           >
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#f4f5f7] animate-pulse" />
-              <span className="uppercase tracking-wide">
-                {mobilePane === "trade" && side === "sell" && quoteData?.side === "sell"
-                  ? `Sell ${gateResult?.symbol || "TOK"}`
-                  : "Sell"}
-              </span>
+              <span className="uppercase tracking-wide">Sell</span>
             </span>
             <span className="rounded bg-[#06080c]/30 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
               {selectedTokenHolding && selectedTokenHolding.balance > 0
@@ -3623,6 +3696,7 @@ export function TradeView({
           </button>
         </div>
       </div>
+      )}
 
       {/* STYLED MOTION TRANSACTION RECEIPT MODAL */}
       <AnimatePresence>
@@ -3815,10 +3889,10 @@ export function TradeView({
                     <Link
                       href={
                         txModal.poolAddress
-                          ? `/gate?pool=${encodeURIComponent(txModal.poolAddress)}&sig=${encodeURIComponent(
+                          ? `/audit?tab=fill&pool=${encodeURIComponent(txModal.poolAddress)}&sig=${encodeURIComponent(
                               txModal.txSignature
                             )}`
-                          : `/gate?sig=${encodeURIComponent(txModal.txSignature)}`
+                          : `/audit?tab=fill&sig=${encodeURIComponent(txModal.txSignature)}`
                       }
                       onClick={() => setTxModal(null)}
                       className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[#f97316]/60 bg-[#f97316]/15 px-3 py-1.5 text-[11px] font-bold text-[#fb923c] hover:bg-[#f97316] hover:text-[#06080c]"
@@ -4045,7 +4119,7 @@ export function TradeView({
                         <ExternalLinkIcon className="h-3 w-3" />
                       </a>
                       <Link
-                        href={`/wallet-rank?address=${encodeURIComponent(walletAddress)}`}
+                        href={`/audit?tab=rank&wallet=${encodeURIComponent(walletAddress)}`}
                         onClick={() => setWalletModalOpen(false)}
                         className="text-[#fb923c] hover:underline"
                       >

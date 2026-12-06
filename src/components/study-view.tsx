@@ -27,7 +27,13 @@ const COHORT_BADGE: Record<CohortId, string> = {
   C: "border-[#22c55e]/50 bg-[#22c55e]/15 text-[#86efac]",
 };
 
-export function StudyView({ initialData }: { initialData: StudyMatrixData }) {
+export function StudyView({
+  initialData,
+  embedded = false,
+}: {
+  initialData: StudyMatrixData;
+  embedded?: boolean;
+}) {
   const [data, setData] = useState<StudyMatrixData>(initialData);
   const [cohort, setCohort] = useState<"all" | CohortId>(initialData.filters.cohort);
   const [filter, setFilter] = useState<MatrixFilter>(initialData.filters.filter);
@@ -133,10 +139,12 @@ export function StudyView({ initialData }: { initialData: StudyMatrixData }) {
 
   return (
     <div className="space-y-4">
-      <AttributionBanner
-        generated={data.generated}
-        subtitle={`Cohort matrix | ${data.tokens.length} tokens by ${data.totals.matchingWallets} matching wallets`}
-      />
+      {!embedded && (
+        <AttributionBanner
+          generated={data.generated}
+          subtitle={`Cohort matrix | ${data.tokens.length} tokens by ${data.totals.matchingWallets} matching wallets`}
+        />
+      )}
 
       {/* Controls Bar */}
       <motion.section
@@ -145,34 +153,36 @@ export function StudyView({ initialData }: { initialData: StudyMatrixData }) {
         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
         className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 sm:p-5"
       >
-        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
-          <div className="min-w-0 space-y-2 lg:col-span-8">
-            <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7] sm:text-2xl">
-              Study Matrix: Token Cohorts A, B, C × Wallets
-            </h1>
-            <p className="text-xs leading-relaxed text-[#a1adbf] sm:text-sm">
-              Winners (<span className="text-[#86efac]">green</span>) vs Infrastructure flags (
-              <span className="text-[#f59e0b]">amber BOT tag</span>, visible per row and excluded
-              from clean totals). Click any wallet row to drill into its token ledger.
-            </p>
-            <div className="font-mono text-[11px] text-[#7c899e] tabular-nums">
-              Ceilings: PnL &gt; {formatCompactUsd(data.thresholds.pnlCeilingUsd)} | Bal &gt;{" "}
-              {formatCompactNumber(data.thresholds.balanceCeiling)} | Trades &gt;{" "}
-              {data.thresholds.tradeCeiling.toLocaleString("en-US")}
+        {!embedded && (
+          <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
+            <div className="min-w-0 space-y-2 lg:col-span-8">
+              <h1 className="text-xl font-bold tracking-tight text-[#f4f5f7] sm:text-2xl">
+                Study Matrix: Token Cohorts A, B, C × Wallets
+              </h1>
+              <p className="text-xs leading-relaxed text-[#a1adbf] sm:text-sm">
+                Winners (<span className="text-[#86efac]">green</span>) vs Infrastructure flags (
+                <span className="text-[#f59e0b]">amber BOT tag</span>, visible per row and excluded
+                from clean totals). Click any wallet row to drill into its token ledger.
+              </p>
+              <div className="font-mono text-[11px] text-[#7c899e] tabular-nums">
+                Ceilings: PnL &gt; {formatCompactUsd(data.thresholds.pnlCeilingUsd)} | Bal &gt;{" "}
+                {formatCompactNumber(data.thresholds.balanceCeiling)} | Trades &gt;{" "}
+                {data.thresholds.tradeCeiling.toLocaleString("en-US")}
+              </div>
+            </div>
+            <div className="min-w-0 lg:col-span-4">
+              <Premium3DStage
+                src="/illustrations/study-matrix-3d.webp"
+                alt="Obsidian crystalline 3D data lattice representing cohorts A, B, and C"
+                badge="MATRIX"
+                caption="Cross-Cohort Persistence"
+                accent="orange"
+                compact
+                priority
+              />
             </div>
           </div>
-          <div className="min-w-0 lg:col-span-4">
-            <Premium3DStage
-              src="/illustrations/study-matrix-3d.webp"
-              alt="Obsidian crystalline 3D data lattice representing cohorts A, B, and C"
-              badge="MATRIX"
-              caption="Cross-Cohort Persistence"
-              accent="orange"
-              compact
-              priority
-            />
-          </div>
-        </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <div className="flex items-center rounded border border-[#1d2636] bg-[#06080c] p-0.5 font-mono text-xs">
@@ -519,8 +529,8 @@ export function StudyView({ initialData }: { initialData: StudyMatrixData }) {
 
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/wallet-rank?address=${encodeURIComponent(selectedWallet.address)}`}
-                  className="inline-flex items-center rounded border border-[#f97316] bg-[#f97316] px-3 py-1.5 font-mono text-xs font-bold text-[#06080c] hover:opacity-90"
+                  href={`/audit?tab=rank&wallet=${encodeURIComponent(selectedWallet.address)}`}
+                  className="inline-flex min-h-[28px] items-center rounded border border-[#f97316] bg-[#f97316] px-3 py-1.5 font-mono text-xs font-bold text-[#06080c] hover:opacity-90"
                 >
                   Open in Wallet Rank
                 </Link>

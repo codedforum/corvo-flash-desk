@@ -10,6 +10,7 @@ const EnvSchema = z.object({
   SOLANA_RPC_URL: z.string().url("SOLANA_RPC_URL must be a valid URL"),
   SOLANA_RPC_FALLBACK_1: z.string().url("SOLANA_RPC_FALLBACK_1 must be a valid URL"),
   SOLANA_RPC_FALLBACK_2: z.string().url().optional().default("https://api.mainnet-beta.solana.com"),
+  SOLANA_RPC_URLS: z.string().optional().default(""),
 
   GECKOTERMINAL_BASE: z.string().url("GECKOTERMINAL_BASE must be a valid URL"),
 
@@ -114,6 +115,7 @@ export function getConfig(): AppConfig {
     SOLANA_RPC_URL: process.env.SOLANA_RPC_URL,
     SOLANA_RPC_FALLBACK_1: process.env.SOLANA_RPC_FALLBACK_1,
     SOLANA_RPC_FALLBACK_2: process.env.SOLANA_RPC_FALLBACK_2 || undefined,
+    SOLANA_RPC_URLS: process.env.SOLANA_RPC_URLS || "",
     GECKOTERMINAL_BASE: process.env.GECKOTERMINAL_BASE,
     PORT: process.env.PORT || undefined,
     CACHE_TTL_MS: process.env.CACHE_TTL_MS || undefined,
