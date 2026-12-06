@@ -2144,8 +2144,16 @@ export function TradeView({
               </div>
             )}
 
+            <AnimatePresence initial={false}>
             {gateProofOpen && gateResult && (
-              <div className="mt-3 space-y-3 border-t border-[#1d2636] pt-3">
+              <motion.div
+                key="gate-proof-drawer"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-3 space-y-3 overflow-hidden border-t border-[#1d2636] pt-3"
+              >
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
                   <div className="overflow-x-auto rounded border border-[#1d2636] bg-[#06080c] lg:col-span-7">
                     <table className="w-full text-left font-mono text-[11px]">
@@ -2243,8 +2251,9 @@ export function TradeView({
                     quoteGapBps: gateResult.quoteCheck.gapBps,
                   }}
                 />
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
             </div>
           </div>
 

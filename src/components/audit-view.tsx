@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CloseIcon,
   CopyIcon,
@@ -9,6 +10,7 @@ import {
   SearchIcon,
 } from "./icons";
 import { AttributionBanner } from "./source-badge";
+import { MotionReveal, Premium3DStage } from "./visuals";
 import {
   formatAuditUsd,
   formatDateTimeUtc,
@@ -75,7 +77,7 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4">
+    <div className="corvo-card-interactive rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4 hover:border-[#2b374d]">
       <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7c899e]">{label}</p>
       <p className={`mt-2 font-mono text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#7c899e]">{hint}</p>
@@ -242,70 +244,108 @@ export function AuditView({
 
   return (
     <div className="mx-auto w-full max-w-[1440px] py-2 sm:py-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f97316]">
-            After the trade
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#f4f5f7] sm:text-3xl">
-            Audit, 1s Fill Grader &amp; Cohort Rank
-          </h1>
-          <p className="mt-2 max-w-[68ch] text-sm text-[#a1adbf]">
-            Audit any Solana wallet against CoinGecko minute candles, grade a single signature against its 1-second candle, or rank a wallet against 2,491 cohort winners.
-          </p>
+      <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
+        <div className="min-w-0 space-y-3 lg:col-span-8">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f97316]">
+              After the trade
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#f4f5f7] sm:text-3xl">
+              Audit, 1s Fill Grader &amp; Cohort Rank
+            </h1>
+            <p className="mt-2 max-w-[68ch] text-sm text-[#a1adbf]">
+              Audit any Solana wallet against CoinGecko minute candles, grade a single signature against its 1-second candle, or rank a wallet against{" "}
+              {initialRankData
+                ? `${initialRankData.cohortStats.totalWinningWallets.toLocaleString("en-US")} live cohort winners`
+                : "live cohort winners"}.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Audit modes"
+            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#1d2636] bg-[#0b0f16] p-1 font-mono text-xs"
+          >
+            {(
+              [
+                { id: "wallet", label: "Wallet Fill Audit" },
+                { id: "fill", label: "1s Fill Grader" },
+                { id: "rank", label: "Cohort Rank" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                onClick={() => {
+                  setTab(item.id);
+                  syncUrl(wallet.trim(), limit, item.id);
+                }}
+                className={`min-h-[36px] rounded-md px-3 py-1.5 font-semibold transition-colors ${
+                  tab === item.id
+                    ? "bg-[#f97316] text-[#06080c]"
+                    : "text-[#a1adbf] hover:text-[#f4f5f7]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Audit modes"
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-[#1d2636] bg-[#0b0f16] p-1 font-mono text-xs"
-        >
-          {(
-            [
-              { id: "wallet", label: "Wallet Fill Audit" },
-              { id: "fill", label: "1s Fill Grader" },
-              { id: "rank", label: "Cohort Rank" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => {
-                setTab(item.id);
-                syncUrl(wallet.trim(), limit, item.id);
-              }}
-              className={`min-h-[36px] rounded-md px-3 py-1.5 font-semibold transition-colors ${
-                tab === item.id
-                  ? "bg-[#f97316] text-[#06080c]"
-                  : "text-[#a1adbf] hover:text-[#f4f5f7]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="min-w-0 lg:col-span-4">
+          <Premium3DStage
+            src={tab === "fill" ? "/illustrations/gate-vault.webp" : "/illustrations/wallet-rank-3d.webp"}
+            alt="Cryptographic fill audit and percentile verification hardware"
+            badge={tab === "fill" ? "1S GRADER" : tab === "rank" ? "RANK" : "AUDIT"}
+            caption={tab === "fill" ? "Sub-Second Candle Proof" : tab === "rank" ? "Cohort Percentile Engine" : "Multi-Fill Swap Audit"}
+            accent={tab === "fill" ? "orange" : "blue"}
+            compact
+            priority
+          />
         </div>
       </div>
 
+      <AnimatePresence mode="wait">
       {tab === "fill" ? (
-        <div className="mt-5">
+        <motion.div
+          key="audit-tab-fill"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-5"
+        >
           <FillGraderPanel
             initialPool={initialPool}
             initialSig={initialSig}
             initialPaid={initialPaid}
           />
-        </div>
+        </motion.div>
       ) : tab === "rank" && initialRankData ? (
-        <div className="mt-5">
+        <motion.div
+          key="audit-tab-rank"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-5"
+        >
           <WalletRankView
             initialData={initialRankData}
             initialAddress={wallet || initialWallet}
             embedded
           />
-        </div>
+        </motion.div>
       ) : (
-        <>
+        <motion.div
+          key="audit-tab-wallet"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        >
       <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-stretch">
         <label className="relative flex-1">
           <span className="sr-only">Solana wallet address</span>
@@ -745,35 +785,36 @@ export function AuditView({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4">
+            <MotionReveal delay={0.04} className="corvo-card-interactive rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4 hover:border-[#f97316]/50">
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f97316]">
                 1. Execution cost in bps
               </p>
               <p className="mt-1.5 text-xs text-[#a1adbf]">
                 Both paid and received legs are valued at the market candle for the swap minute, isolating price impact, pool fee, and router take.
               </p>
-            </div>
-            <div className="rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4">
+            </MotionReveal>
+            <MotionReveal delay={0.08} className="corvo-card-interactive rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4 hover:border-[#f97316]/50">
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f97316]">
                 2. Rent and fee isolation
               </p>
               <p className="mt-1.5 text-xs text-[#a1adbf]">
                 Closed-account ~0.002 SOL rent refunds are stripped so dust exits never look like gains, and network fees are tallied separately.
               </p>
-            </div>
-            <div className="rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4">
+            </MotionReveal>
+            <MotionReveal delay={0.12} className="corvo-card-interactive rounded-xl border border-[#1d2636] bg-[#0b0f16] p-4 hover:border-[#f97316]/50">
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#f97316]">
                 3. Route and size breakdown
               </p>
               <p className="mt-1.5 text-xs text-[#a1adbf]">
                 Grades every fill A through D, attributes cost by Jupiter or DEX venue, and tracks 5m and 24h post-fill price drift.
               </p>
-            </div>
+            </MotionReveal>
           </div>
         </div>
       ) : null}
-        </>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

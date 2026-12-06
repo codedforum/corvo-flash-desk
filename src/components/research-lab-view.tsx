@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { AttributionBanner } from "./source-badge";
-import { Premium3DStage } from "./visuals";
+import { MotionReveal, Premium3DStage } from "./visuals";
 import { StudyView } from "./study-view";
 import { AutopsyView } from "./autopsy-view";
 import { RefreshIcon } from "./icons";
@@ -199,7 +199,7 @@ export function ResearchLabView({
             return (
               <div
                 key={c.cohort}
-                className="rounded border border-[#1d2636] bg-[#06080c] px-3 py-2.5"
+                className="corvo-card-interactive rounded border border-[#1d2636] bg-[#06080c] px-3 py-2.5 hover:border-[#2b374d]"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-[#f97316]">{c.label}</span>
@@ -301,23 +301,49 @@ export function ResearchLabView({
         </div>
       </motion.section>
 
-      {view === "matrix" && <StudyView initialData={matrixData} embedded />}
+      <AnimatePresence mode="wait">
+      {view === "matrix" && (
+        <motion.div
+          key="lab-tab-matrix"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <StudyView initialData={matrixData} embedded />
+        </motion.div>
+      )}
 
       {view === "autopsy" && (
-        <AutopsyView
-          initialTokens={autopsyTokens}
-          initialDetail={autopsyDetail}
-          initialGenerated={overview.generated}
-          selectedPool={selectedPool}
-          embedded
-        />
+        <motion.div
+          key="lab-tab-autopsy"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <AutopsyView
+            initialTokens={autopsyTokens}
+            initialDetail={autopsyDetail}
+            initialGenerated={overview.generated}
+            selectedPool={selectedPool}
+            embedded
+          />
+        </motion.div>
       )}
 
       {view === "analytics" && (
-        <section className="space-y-4">
+        <motion.section
+          key="lab-tab-analytics"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-4"
+        >
           {/* Persistence Funnel + Bot Distortion + Concentration Distribution */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3">
+            <MotionReveal delay={0.03} className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3 hover:border-[#f97316]/50">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#f97316]">
                 Wallet Persistence Funnel
               </div>
@@ -364,9 +390,11 @@ export function ResearchLabView({
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded bg-[#06080c]">
-                      <div
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.max(2, Math.min(100, step.pct))}%` }}
+                        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
                         className={`h-full rounded ${step.color}`}
-                        style={{ width: `${Math.max(2, Math.min(100, step.pct))}%` }}
                       />
                     </div>
                   </div>
@@ -386,9 +414,9 @@ export function ResearchLabView({
                   </div>
                 </div>
               </div>
-            </div>
+            </MotionReveal>
 
-            <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3">
+            <MotionReveal delay={0.07} className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3 hover:border-[#f59e0b]/50">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#f59e0b]">
                 Infrastructure &amp; Bot Distortion
               </div>
@@ -429,9 +457,9 @@ export function ResearchLabView({
                   </span>
                 </div>
               </div>
-            </div>
+            </MotionReveal>
 
-            <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3">
+            <MotionReveal delay={0.11} className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-4 lg:col-span-4 space-y-3 hover:border-[#0052FF]/50">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
                 Top-1 Profit Share Distribution
               </div>
@@ -448,16 +476,18 @@ export function ResearchLabView({
                         <span className="font-semibold text-[#f4f5f7]">{b.count} launches</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded bg-[#06080c]">
-                        <div
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${Math.max(3, pct)}%` }}
+                          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
                           className="h-full rounded bg-[#0052FF]"
-                          style={{ width: `${Math.max(3, pct)}%` }}
                         />
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </MotionReveal>
           </div>
 
           {/* Most Concentrated vs Healthiest Distributed Launches */}
@@ -546,8 +576,9 @@ export function ResearchLabView({
               </div>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
+      </AnimatePresence>
     </div>
   );
 }

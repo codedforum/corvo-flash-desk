@@ -339,8 +339,24 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 py-4 pb-20 sm:px-6 sm:py-5 lg:pb-6">
-        {children}
+      <div
+        aria-hidden="true"
+        className="corvo-ambient-aura pointer-events-none fixed inset-x-0 top-0 z-0 h-72"
+        style={{
+          background:
+            "radial-gradient(60% 100% at 50% 0%, rgba(249,115,22,0.09) 0%, rgba(0,82,255,0.06) 45%, transparent 100%)",
+        }}
+      />
+
+      <main id="main-content" className="relative z-10 mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 py-4 pb-20 sm:px-6 sm:py-5 lg:pb-6">
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {children}
+        </motion.div>
       </main>
 
       {/* Mobile Bottom Navigation Rail */}

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { RefreshIcon, ShieldLockIcon } from "./icons";
 import { AttributionBanner } from "./source-badge";
-import { Premium3DStage } from "./visuals";
+import { Premium3DStage, MotionReveal } from "./visuals";
 import { TradeDeskShowcase } from "./trade-desk-showcase";
 import { formatRatioPct } from "./format";
 import { StudyOverviewData } from "@/lib/study-schemas";
@@ -30,7 +30,7 @@ const DESK_PILLARS = [
   {
     step: "REPLAY",
     title: "30s Pool Autopsy",
-    detail: "Replays liquidity peaks, first exits, and concentrated extraction across 488 launches.",
+    detail: "Replays liquidity peaks, first exits, and concentrated extraction across tracked launches.",
     href: "/study?view=autopsy",
     accent: "text-[#86efac] border-[#22c55e]/40",
   },
@@ -46,23 +46,49 @@ export function OverviewView({
   proofTotal?: number;
 }) {
   const [data, setData] = useState<StudyOverviewData>(initialData);
+  const [fillsState, setFillsState] = useState<ProofFill[]>(proofFills);
+  const [fillsTotalState, setFillsTotalState] = useState<number>(proofTotal);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function refreshOverview() {
-    setLoading(true);
-    setError(null);
+  async function refreshOverview(silent = false) {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const res = await fetch("/api/study/overview", { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as StudyOverviewData;
+      const [ovRes, fillsRes] = await Promise.all([
+        fetch("/api/study/overview", { cache: "no-store" }),
+        fetch("/api/fills?limit=6", { cache: "no-store" }),
+      ]);
+      if (!ovRes.ok) throw new Error(`HTTP ${ovRes.status}`);
+      const json = (await ovRes.json()) as StudyOverviewData;
       setData(json);
+      if (fillsRes.ok) {
+        const fillsJson = (await fillsRes.json()) as { fills?: ProofFill[]; total?: number };
+        if (Array.isArray(fillsJson.fills)) {
+          setFillsState(fillsJson.fills);
+          setFillsTotalState(Number(fillsJson.total ?? fillsJson.fills.length));
+        }
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to refresh overview");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Failed to refresh overview");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void refreshOverview(true);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const repeatPct = data.headline.repeatWinnerRate * 100;
   const oneHitPct = data.headline.oneHitShare * 100;
@@ -71,15 +97,15 @@ export function OverviewView({
     <div className="space-y-5">
       <AttributionBanner
         generated={data.generated}
-        subtitle={`${data.callsRecorded} CoinGecko API calls, ${data.counts.tokensWithTraderData} cohorts`}
+        subtitle={`Auto-synced live | ${data.counts.tokensWithTraderData} ledgered launches | ${data.counts.cleanWallets} clean wallets`}
       />
 
-      <ProofFillsStrip fills={proofFills} total={proofTotal} />
+      <ProofFillsStrip fills={fillsState} total={fillsTotalState} />
 
       <motion.section
-        initial={{ opacity: 1, y: 6 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden rounded-lg border border-[#1d2636] bg-[#0b0f16]"
       >
         <div className="grid grid-cols-1 items-center gap-5 p-4 sm:p-6 lg:grid-cols-12">
@@ -103,11 +129,11 @@ export function OverviewView({
                 href="/study"
                 className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-md border border-[#2b374d] bg-[#111824] px-4 py-2 font-mono text-xs font-semibold text-[#f4f5f7] transition-colors hover:border-[#0052FF] hover:text-[#93c5fd]"
               >
-                488-Launch Lab
+                Solana Launch Lab ({data.counts.tokensWithTraderData})
               </Link>
               <button
                 type="button"
-                onClick={refreshOverview}
+                onClick={() => refreshOverview(false)}
                 disabled={loading}
                 aria-label="Reload study dataset"
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#1d2636] bg-[#06080c] px-3 py-2 font-mono text-xs text-[#a1adbf] transition-colors hover:border-[#f97316] hover:text-[#f4f5f7] disabled:opacity-50"
@@ -153,7 +179,7 @@ export function OverviewView({
         )}
 
         <div className="grid grid-cols-2 gap-2.5 border-t border-[#1d2636] bg-[#06080c]/60 p-3.5 sm:gap-3 sm:p-4 lg:grid-cols-4">
-          <div className="rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
+          <div className="corvo-card-interactive rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#7c899e]">
               Repeat-Winner Rate
             </div>
@@ -175,7 +201,7 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
+          <div className="corvo-card-interactive rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#7c899e]">
               One-Hit Share
             </div>
@@ -197,7 +223,7 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
+          <div className="corvo-card-interactive rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#7c899e]">
               Median Concentration
             </div>
@@ -220,7 +246,7 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
+          <div className="corvo-card-interactive rounded-md border border-[#1d2636] bg-[#0b0f16] p-3 sm:p-3.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#7c899e]">
               Cohorts &amp; Bot Filter
             </div>
@@ -239,7 +265,9 @@ export function OverviewView({
         </div>
       </motion.section>
 
-      <TradeDeskShowcase />
+      <MotionReveal delay={0.05}>
+        <TradeDeskShowcase />
+      </MotionReveal>
     </div>
   );
 }

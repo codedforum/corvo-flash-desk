@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AttributionBanner } from "./source-badge";
-import { Premium3DStage } from "./visuals";
+import { MotionReveal, Premium3DStage } from "./visuals";
 import { formatCompactNumber, formatCompactUsd } from "./format";
 
 export interface MethodologyPayload {
@@ -103,8 +103,8 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
       </motion.section>
 
       {/* Gate Rules & Execution Maths */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-7">
+      <MotionReveal delay={0.04} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-7 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f97316]">
             1. Pre-Trade Gate Rules (Env Driven)
           </h2>
@@ -136,7 +136,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
           </div>
         </div>
 
-        <div className="space-y-4 rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-5">
+        <div className="corvo-card-interactive space-y-4 rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-5 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f97316]">
             2. Honest Reference Price Maths
           </h2>
@@ -181,11 +181,11 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
             ))}
           </div>
         </div>
-      </section>
+      </MotionReveal>
 
       {/* Bot Filter + Live API Budget */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6">
+      <MotionReveal delay={0.08} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
             3. Bot &amp; Infrastructure Filter (lib/botfilter.mjs)
           </h2>
@@ -218,7 +218,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6">
+        <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
             4. Server API Key &amp; Cache Budget
           </h2>
@@ -270,7 +270,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
             )}
           </div>
         </div>
-      </section>
+      </MotionReveal>
     </div>
   );
 }

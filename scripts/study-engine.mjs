@@ -26,11 +26,13 @@ const LISTEN_PORT = Number(process.env.STUDY_ENGINE_PORT || 3488);
 const SYNC_TARGET_URL = (process.env.STUDY_SYNC_TARGET_URL || "").trim();
 const SYNC_TOKEN = (process.env.STUDY_SYNC_TOKEN || "").trim();
 
-const INTERVAL_MS = Math.max(60_000, Number(process.env.STUDY_INTERVAL_MS || 900_000));
-const BATCH_TOKENS = Math.max(5, Math.min(120, Number(process.env.STUDY_BATCH_TOKENS || 30)));
-const BOOT_BATCH_TOKENS = Math.max(BATCH_TOKENS, Math.min(160, Number(process.env.STUDY_BOOT_BATCH || 65)));
-const MAX_TOKENS_STORED = Math.max(80, Math.min(600, Number(process.env.STUDY_MAX_TOKENS || 240)));
-const REQUEST_GAP_MS = Math.max(150, Number(process.env.STUDY_REQUEST_GAP_MS || 240));
+const INTERVAL_MS = Math.max(300_000, Number(process.env.STUDY_INTERVAL_MS || 1_800_000));
+const BATCH_TOKENS = Math.max(5, Math.min(80, Number(process.env.STUDY_BATCH_TOKENS || 18)));
+const BOOT_BATCH_TOKENS = Math.max(BATCH_TOKENS, Math.min(120, Number(process.env.STUDY_BOOT_BATCH || 50)));
+const MAX_TOKENS_STORED = Math.max(80, Math.min(500, Number(process.env.STUDY_MAX_TOKENS || 240)));
+const REQUEST_GAP_MS = Math.max(180, Number(process.env.STUDY_REQUEST_GAP_MS || 240));
+const DAILY_CALL_CAP = Math.max(50, Number(process.env.STUDY_DAILY_CALL_CAP || 750));
+const REFRESH_AGE_MS = Math.max(3_600_000, Number(process.env.STUDY_REFRESH_AGE_MS || 21_600_000));
 
 const PNL_CEILING = Number(process.env.BOT_PNL_CEILING_USD || 1_000_000);
 const BAL_CEILING = Number(process.env.BOT_BALANCE_CEILING || 100_000_000);
@@ -65,10 +67,22 @@ const state = {
   lastTriggerAt: 0,
   lastAdded: 0,
   lastCalls: 0,
+  dailyDateUtc: new Date().toISOString().slice(0, 10),
+  dailyCallsToday: 0,
   lastSyncOk: null,
   lastError: null,
   snapshotMeta: readSnapshotMeta(),
 };
+
+function trackDailyBudget(delta = 0) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.dailyDateUtc !== today) {
+    state.dailyDateUtc = today;
+    state.dailyCallsToday = 0;
+  }
+  state.dailyCallsToday += delta;
+  return state.dailyCallsToday < DAILY_CALL_CAP;
+}
 
 function readSnapshotMeta() {
   try {
@@ -165,6 +179,10 @@ async function fetchCg(endpoint, metrics, attempt = 1) {
   if (!CG_API_KEY) {
     throw new Error("CG_API_KEY missing in study engine environment");
   }
+  if (!trackDailyBudget(0)) {
+    return { ok: false, status: 429, json: null };
+  }
+  trackDailyBudget(1);
   metrics.calls += 1;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12_000);
@@ -196,19 +214,12 @@ async function discoverCandidateTokens(metrics, isBoot) {
     "/onchain/pools/megafilter?networks=solana&checks=good_gt_score&sort=h24_volume_usd_desc",
     "/onchain/networks/solana/trending_pools?page=1",
     "/onchain/networks/solana/new_pools?page=1",
-    "/onchain/networks/solana/pools?page=1",
-    "/onchain/networks/solana/pools?page=2",
-    "/onchain/networks/solana/pools?page=3",
-    "/onchain/networks/solana/pools?page=4",
   ];
   if (isBoot) {
     feeds.push(
-      "/onchain/networks/solana/trending_pools?page=2",
-      "/onchain/networks/solana/new_pools?page=2",
-      "/onchain/networks/solana/pools?page=5",
-      "/onchain/networks/solana/pools?page=6",
-      "/onchain/networks/solana/pools?page=7",
-      "/onchain/networks/solana/pools?page=8"
+      "/onchain/networks/solana/pools?page=1",
+      "/onchain/networks/solana/pools?page=2",
+      "/onchain/networks/solana/pools?page=3"
     );
   }
 
@@ -316,6 +327,7 @@ function buildFinalPayload(tokenMap, rowMap, totalCalls) {
       totalProfit,
       top1Share: totalProfit > 0 ? top1 / totalProfit : 0,
       top5Share: totalProfit > 0 ? top5 / totalProfit : 0,
+      lastFetchedAt: t.lastFetchedAt || undefined,
     };
   });
 
@@ -384,6 +396,7 @@ async function runCycle(isBoot = false) {
       rowMap.set(`${r.token}:${r.address}`, { ...r });
     }
 
+    const nowMs = Date.now();
     const candidates = await discoverCandidateTokens(metrics, isBoot);
     const missing = candidates.filter((c) => {
       const prev = tokenMap.get(c.token);
@@ -391,14 +404,18 @@ async function runCycle(isBoot = false) {
     });
     const refreshes = candidates.filter((c) => {
       const prev = tokenMap.get(c.token);
-      return prev && Number(prev.traders || 0) > 0;
+      if (!prev || Number(prev.traders || 0) <= 0) return false;
+      const lastFetchMs = Date.parse(prev.lastFetchedAt || existing.generated || "");
+      return !Number.isFinite(lastFetchMs) || nowMs - lastFetchMs >= REFRESH_AGE_MS;
     });
 
-    const limit = isBoot ? BOOT_BATCH_TOKENS : BATCH_TOKENS;
+    const budgetRemaining = Math.max(0, DAILY_CALL_CAP - state.dailyCallsToday);
+    const limit = Math.min(isBoot ? BOOT_BATCH_TOKENS : BATCH_TOKENS, budgetRemaining);
     const queue = [...missing, ...refreshes].slice(0, limit);
     let addedWithTraders = 0;
 
     for (const cand of queue) {
+      if (!trackDailyBudget(0)) break;
       const res = await fetchCg(
         `/onchain/networks/solana/tokens/${encodeURIComponent(cand.token)}/top_traders?sort=realized_pnl_usd_desc`,
         metrics
@@ -432,6 +449,7 @@ async function runCycle(isBoot = false) {
           created: cand.created,
           status: res.status || 200,
           traders: traders.length,
+          lastFetchedAt: new Date().toISOString(),
         });
       } else if (!tokenMap.has(cand.token)) {
         tokenMap.set(cand.token, {
@@ -441,6 +459,7 @@ async function runCycle(isBoot = false) {
           created: cand.created,
           status: res.status || 404,
           traders: 0,
+          lastFetchedAt: new Date().toISOString(),
         });
       }
     }
@@ -485,6 +504,8 @@ function startHttpServer() {
           nextRunAt: state.nextRunAt,
           lastAdded: state.lastAdded,
           lastCalls: state.lastCalls,
+          dailyCallsToday: state.dailyCallsToday,
+          dailyCallCap: DAILY_CALL_CAP,
           lastSyncOk: state.lastSyncOk,
           lastError: state.lastError,
         })

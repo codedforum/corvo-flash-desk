@@ -4,6 +4,7 @@ import { OverviewView } from "@/components/overview-view";
 import { TradeDeskShowcase } from "@/components/trade-desk-showcase";
 import { DashboardSkeleton, TerminalErrorState } from "@/components/status-states";
 import { getStudyOverview } from "@/lib/study-service";
+import { getStudyEngineTelemetry } from "@/lib/study-sync";
 import { listProofFills } from "@/lib/proof-fills";
 import { ProofFillsStrip } from "@/components/proof-fills";
 
@@ -40,7 +41,7 @@ const SOFTWARE_JSON_LD = {
   },
 };
 
-function OverviewLoader() {
+async function OverviewLoader() {
   let proof = { fills: [] as Awaited<ReturnType<typeof listProofFills>>["fills"], total: 0 };
   try {
     proof = listProofFills(6);
@@ -48,6 +49,7 @@ function OverviewLoader() {
     proof = { fills: [], total: 0 };
   }
   try {
+    await getStudyEngineTelemetry(false).catch(() => null);
     const overview = getStudyOverview();
     return <OverviewView initialData={overview} proofFills={proof.fills} proofTotal={proof.total} />;
   } catch (err) {

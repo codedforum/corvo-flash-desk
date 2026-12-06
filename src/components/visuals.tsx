@@ -403,6 +403,32 @@ export function Premium3DStage({
               aria-hidden="true"
             />
           )}
+          {!reducedMotion && (
+            <svg
+              viewBox="0 0 200 200"
+              aria-hidden="true"
+              className="corvo-radar-spin pointer-events-none absolute -right-10 -top-10 z-20 h-36 w-36 opacity-35"
+            >
+              <circle
+                cx="100"
+                cy="100"
+                r="74"
+                fill="none"
+                stroke="#f97316"
+                strokeWidth="1"
+                strokeDasharray="6 10"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="52"
+                fill="none"
+                stroke="#0052FF"
+                strokeWidth="1"
+                strokeDasharray="3 12"
+              />
+            </svg>
+          )}
           <div className={reducedMotion ? "" : "corvo-3d-float"}>
             <img
               src={src}
@@ -438,5 +464,47 @@ export function Premium3DStage({
         </div>
       </motion.div>
     </div>
+  );
+}
+
+export function MotionReveal({
+  children,
+  className = "",
+  delay = 0,
+  immediate = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+  immediate?: boolean;
+}) {
+  const reducedMotion = useReducedMotion();
+  if (reducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
+  if (immediate) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, delay, ease: [0.16, 1, 0.3, 1] }}
+        className={className}
+      >
+        {children}
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.06 }}
+      transition={{ duration: 0.32, delay, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 }

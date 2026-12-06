@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { ExternalLinkIcon } from "./icons";
 import { bpsLabel } from "../../lib/proof-fills.mjs";
 import type { ProofFill } from "@/lib/proof-fills";
@@ -47,10 +48,13 @@ export function ProofFillsStrip({ fills, total }: { fills: ProofFill[]; total?: 
       </div>
 
       <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-        {fills.map((f) => (
-          <div
+        {fills.map((f, idx) => (
+          <motion.div
             key={f.sig}
-            className="flex min-w-[190px] shrink-0 flex-col gap-1 rounded-md border border-[#1d2636] bg-[#06080c] px-2.5 py-2"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.24), ease: [0.16, 1, 0.3, 1] }}
+            className="corvo-card-interactive flex min-w-[190px] shrink-0 flex-col gap-1 rounded-md border border-[#1d2636] bg-[#06080c] px-2.5 py-2 hover:border-[#2b374d]"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-sm font-semibold text-[#f4f5f7]">{f.symbol}</span>
@@ -75,7 +79,7 @@ export function ProofFillsStrip({ fills, total }: { fills: ProofFill[]; total?: 
                 Tx <ExternalLinkIcon className="h-3 w-3" />
               </a>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </section>

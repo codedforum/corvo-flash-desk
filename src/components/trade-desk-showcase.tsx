@@ -38,7 +38,7 @@ type GateResponse = {
   fetchedAt: string;
 };
 
-const POLL_MS = 15_000;
+const POLL_MS = 45_000;
 const GATE_SIZE_USD = 100;
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -135,7 +135,10 @@ export function TradeDeskShowcase() {
 
   useEffect(() => {
     loadTape();
-    const poll = setInterval(loadTape, POLL_MS);
+    const poll = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadTape();
+    }, POLL_MS);
     const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(poll);
