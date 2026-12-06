@@ -453,6 +453,59 @@ function loadAndComputeStudyIndex(): ComputedStudyIndex {
       ? `In this sample of ${raw.tokens.length} launches (top 10 traders per token), ${(repeatWinnerRate * 100).toFixed(1)}% won twice or more, while ${(oneHitShare * 100).toFixed(1)}% appeared once.`
       : `In this sample of ${raw.tokens.length} launches (top 10 traders per token), ${(repeatWinnerRate * 100).toFixed(1)}% repeated across launches, while ${(oneHitShare * 100).toFixed(1)}% appeared once.`;
 
+  const repeatAvgPnlUsd =
+    repeatWinnersList.length > 0
+      ? repeatWinnersList.reduce((sum, w) => sum + w.cleanRealizedPnl, 0) /
+        repeatWinnersList.length
+      : 0;
+  const oneHitAvgPnlUsd =
+    oneHitWinnersList.length > 0
+      ? oneHitWinnersList.reduce((sum, w) => sum + w.cleanRealizedPnl, 0) /
+        oneHitWinnersList.length
+      : 0;
+  const repeatThreePlus = winningWalletsList.filter((w) => w.cleanWins >= 3).length;
+
+  const flaggedRowsList = rows.filter((r) => r.bot);
+  const byReason = { PNL_CEILING: 0, BALANCE_CEILING: 0, TRADE_CEILING: 0 };
+  for (const r of flaggedRowsList) {
+    for (const reason of r.botReasons) {
+      byReason[reason] += 1;
+    }
+  }
+  const cleanProfitUsd = cleanRows.reduce((sum, r) => sum + Math.max(0, r.realized), 0);
+  const flaggedProfitUsd = flaggedRowsList.reduce((sum, r) => sum + Math.max(0, r.realized), 0);
+
+  const concentrationBuckets = [
+    {
+      label: "< 25% Top-1",
+      count: tokensWithData.filter((t) => t.top1Share < 0.25).length,
+    },
+    {
+      label: "25% to 50%",
+      count: tokensWithData.filter((t) => t.top1Share >= 0.25 && t.top1Share < 0.5).length,
+    },
+    {
+      label: "50% to 75%",
+      count: tokensWithData.filter((t) => t.top1Share >= 0.5 && t.top1Share < 0.75).length,
+    },
+    {
+      label: "> 75% Top-1",
+      count: tokensWithData.filter((t) => t.top1Share >= 0.75).length,
+    },
+  ];
+
+  const topConcentratedTokens = tokensWithData
+    .filter((t) => t.tracked >= 3 && t.totalProfit > 0)
+    .slice()
+    .sort((a, b) => b.top1Share - a.top1Share || b.totalProfit - a.totalProfit)
+    .slice(0, 8);
+
+  const healthiestTokens = tokensWithData
+    .filter((t) => t.tracked >= 5 && t.totalProfit >= 1_000 && t.top1Share > 0)
+    .slice()
+    .sort((a, b) => a.top1Share - b.top1Share || b.totalProfit - a.totalProfit)
+    .slice(0, 8);
+
   const overview: StudyOverviewData = {
     generated: raw.generated,
     callsRecorded: Number(raw.calls ?? 0),
@@ -513,6 +566,25 @@ function loadAndComputeStudyIndex(): ComputedStudyIndex {
         description: "Pulls realized PnL, unrealized PnL, buy/sell counts, and balances per token.",
       },
     ],
+    analytics: {
+      botDistortion: {
+        flaggedRows: flaggedRowsList.length,
+        cleanProfitUsd,
+        flaggedProfitUsd,
+        byReason,
+      },
+      walletDepth: {
+        oneHitWinners: oneHitWinnersList.length,
+        repeatTwoPlus: repeatWinnersList.length,
+        repeatThreePlus,
+        repeatSharePct: repeatWinnerRate * 100,
+        repeatAvgPnlUsd,
+        oneHitAvgPnlUsd,
+      },
+      concentrationBuckets,
+      topConcentratedTokens,
+      healthiestTokens,
+    },
   };
 
   const winningSortedByPnlAsc = winningWalletsList

@@ -49,7 +49,7 @@ const NAV_ITEMS = [
     label: "Launch Lab",
     shortLabel: "Lab",
     group: "Research",
-    hint: "488 launches, 30s pool autopsies, and 3,484-wallet study matrix",
+    hint: "Live Solana cohort matrix, survival analytics, and 30s pool autopsies",
     exact: false,
   },
 ] as const;

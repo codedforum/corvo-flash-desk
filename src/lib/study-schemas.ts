@@ -145,6 +145,32 @@ export interface StudyOverviewData {
     count: number;
     description: string;
   }>;
+  analytics: {
+    botDistortion: {
+      flaggedRows: number;
+      cleanProfitUsd: number;
+      flaggedProfitUsd: number;
+      byReason: {
+        PNL_CEILING: number;
+        BALANCE_CEILING: number;
+        TRADE_CEILING: number;
+      };
+    };
+    walletDepth: {
+      oneHitWinners: number;
+      repeatTwoPlus: number;
+      repeatThreePlus: number;
+      repeatSharePct: number;
+      repeatAvgPnlUsd: number;
+      oneHitAvgPnlUsd: number;
+    };
+    concentrationBuckets: Array<{
+      label: string;
+      count: number;
+    }>;
+    topConcentratedTokens: StudyTokenItem[];
+    healthiestTokens: StudyTokenItem[];
+  };
 }
 
 export interface MatrixWalletRow {

@@ -34,6 +34,8 @@ const EnvSchema = z.object({
   GECKOTERMINAL_POOL_LINK_BASE: z.string().url().optional().default("https://www.geckoterminal.com"),
 
   STUDY_DATA_PATH: z.string().optional().default("data/study.json"),
+  STUDY_ENGINE_URL: z.string().optional().default(""),
+  STUDY_SYNC_TOKEN: z.string().optional().default(""),
   BOT_PNL_CEILING_USD: z.coerce.number().positive().optional().default(1_000_000),
   BOT_BALANCE_CEILING: z.coerce.number().positive().optional().default(100_000_000),
   BOT_TRADE_CEILING: z.coerce.number().int().positive().optional().default(5_000),
@@ -134,6 +136,8 @@ export function getConfig(): AppConfig {
     COINGECKO_COIN_LINK_BASE: process.env.COINGECKO_COIN_LINK_BASE || undefined,
     GECKOTERMINAL_POOL_LINK_BASE: process.env.GECKOTERMINAL_POOL_LINK_BASE || undefined,
     STUDY_DATA_PATH: process.env.STUDY_DATA_PATH || process.env.STUDY_PATH || undefined,
+    STUDY_ENGINE_URL: process.env.STUDY_ENGINE_URL || undefined,
+    STUDY_SYNC_TOKEN: process.env.STUDY_SYNC_TOKEN || undefined,
     BOT_PNL_CEILING_USD: process.env.BOT_PNL_CEILING_USD || undefined,
     BOT_BALANCE_CEILING: process.env.BOT_BALANCE_CEILING || undefined,
     BOT_TRADE_CEILING: process.env.BOT_TRADE_CEILING || undefined,

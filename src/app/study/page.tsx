@@ -5,18 +5,19 @@ import { DashboardSkeleton, TerminalErrorState } from "@/components/status-state
 import { getAutopsyDetail, listAutopsyTokens } from "@/lib/autopsy-service";
 import { SolanaBase58Schema, StudyMatrixQuerySchema } from "@/lib/study-schemas";
 import { getStudyMatrix, getStudyOverview } from "@/lib/study-service";
+import { getStudyEngineTelemetry } from "@/lib/study-sync";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "488-Launch Lab | Corvo Flash",
+  title: "Solana Launch Lab | Corvo Flash",
   description:
-    "Explore the 488-launch Solana wallet matrix (3,484 wallets across cohorts A, B, C), profit concentration distribution, and 30-second pool autopsies.",
+    "Live Solana wallet persistence matrix, repeat-winner survival analytics, profit concentration distribution, and 30-second pool autopsies.",
   alternates: { canonical: "/study" },
   openGraph: {
-    title: "488-Launch Lab | Corvo Flash",
+    title: "Solana Launch Lab | Corvo Flash",
     description:
-      "Cohort A/B/C wallet persistence matrix and 30-second dead-token drawdown autopsies powered by CoinGecko Onchain API.",
+      "Live cohort wallet persistence matrix, bot distortion analytics, and 30-second drawdown autopsies powered by CoinGecko Onchain API.",
     url: "/study",
   },
 };
@@ -39,8 +40,14 @@ async function StudyLoader({
       : { cohort: "all" as const, filter: "all" as const, search: "", token: "", page: 1, perPage: 25 };
 
     const walletParsed = flat.wallet ? SolanaBase58Schema.safeParse(flat.wallet) : null;
-    const initialView: ResearchViewTab = flat.view === "autopsy" ? "autopsy" : "matrix";
+    const initialView: ResearchViewTab =
+      flat.view === "autopsy"
+        ? "autopsy"
+        : flat.view === "analytics"
+        ? "analytics"
+        : "matrix";
 
+    const engineTelemetry = await getStudyEngineTelemetry(false);
     const overview = getStudyOverview();
     const matrix = getStudyMatrix({
       cohort: opts.cohort,
@@ -70,12 +77,13 @@ async function StudyLoader({
         matrixData={matrix}
         autopsyTokens={autopsyList.tokens}
         autopsyDetail={detailRes?.data ?? null}
+        initialEngine={engineTelemetry}
         initialView={initialView}
         initialPool={targetPool}
       />
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load 488-Launch Lab";
+    const msg = err instanceof Error ? err.message : "Failed to load Solana Launch Lab";
     return <TerminalErrorState message={msg} />;
   }
 }
