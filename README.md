@@ -188,7 +188,7 @@ additionally needs `FLASH_API_KEY` and `FLASH_SUBMIT_ENABLED=true`.
 
 A two-minute walkthrough of the live app is linked on the submission page and here:
 
-https://corvoflash.xyz/demo/corvoflash-demo.mp4 (96 seconds, recorded from production on 7 Dec 2026)
+https://corvoflash.xyz/demo/corvoflash-demo.mp4 (82 seconds, narrated, recorded from production on 7 Dec 2026)
 
 ### Placing a gated mainnet fill
 
