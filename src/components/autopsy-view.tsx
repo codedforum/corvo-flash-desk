@@ -207,7 +207,7 @@ export function AutopsyView({
     try {
       const res = await fetch(
         `/api/study/autopsy/${encodeURIComponent(pool)}${forceRefresh ? "?refresh=true" : ""}`,
-        { cache: "no-store" }
+        forceRefresh ? { cache: "no-store" } : undefined
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as AutopsyDetailData;

@@ -3,13 +3,15 @@
 !.env.example
 node_modules
 .next
+.next.failed-*
+.next.prev-*
 dist
 data/
 deploy/
 docs/*
 !docs/screenshots/
 docs/screenshots/*
-!docs/screenshots/[1-4]-*.png
+!docs/screenshots/[1-9]-*.png
 audit-*.png
 tsconfig.tsbuildinfo
 *.log
@@ -18,3 +20,6 @@ tsconfig.tsbuildinfo
 *.key
 .DS_Store
 ._*
+
+# keep the template, drop the real env and the heavy demo video
+public/demo/

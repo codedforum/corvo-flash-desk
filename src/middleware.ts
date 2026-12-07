@@ -10,10 +10,38 @@ function generateNonce(): string {
   return btoa(binary);
 }
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+// Server to server routes that authenticate with their own token, not a browser session.
+const TOKEN_AUTH_PATHS = new Set(["/api/study/sync"]);
+
+function isCrossSiteWrite(request: NextRequest): boolean {
+  if (SAFE_METHODS.has(request.method)) return false;
+  if (TOKEN_AUTH_PATHS.has(request.nextUrl.pathname)) return false;
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return true;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  let originHost = "";
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    return true;
+  }
+  const host = (request.headers.get("host") || "").toLowerCase();
+  const allowed = new Set(["corvoflash.xyz", "www.corvoflash.xyz", host]);
+  return !allowed.has(originHost);
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/api/")) {
+    if (isCrossSiteWrite(request)) {
+      return NextResponse.json(
+        { error: "CROSS_SITE_REFUSED", message: "Cross-site requests are not accepted." },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     const res = NextResponse.next();
     const isSvgCard =
       pathname.startsWith("/api/card") ||

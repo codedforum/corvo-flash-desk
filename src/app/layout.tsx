@@ -32,6 +32,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@Corvo_xyz",
+    creator: "@Corvo_xyz",
     title: "Corvo Flash | Solana Pre-Trade Gate & Trade Desk",
     description:
       "CoinGecko pre-trade risk gate, non-custodial Definitive Flash swaps, and 1-second execution fill grader.",

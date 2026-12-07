@@ -13,7 +13,17 @@ const BrainBodySchema = z.object({
 
 export async function POST(request: NextRequest) {
   return withApiGuard(request, async () => {
-    const raw = await request.json();
+    const text = await request.text();
+    // Facts are forwarded to a paid model, so the prompt size is bounded here.
+    if (text.length > 16_000) {
+      return NextResponse.json({ error: "PAYLOAD_TOO_LARGE", message: "Facts payload is too large." }, { status: 413 });
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return NextResponse.json({ error: "VALIDATION_ERROR", message: "Body must be JSON." }, { status: 400 });
+    }
     const parsed = BrainBodySchema.parse(raw);
     const brief = await generateDeskBrainBrief(parsed);
     return NextResponse.json(brief);

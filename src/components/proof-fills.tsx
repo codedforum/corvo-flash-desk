@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ExternalLinkIcon } from "./icons";
-import { bpsLabel } from "../../lib/proof-fills.mjs";
+import { bpsPhrase } from "../../lib/proof-fills.mjs";
 import type { ProofFill } from "@/lib/proof-fills";
 
 const GRADE_STYLE: Record<string, string> = {
@@ -63,7 +63,7 @@ export function ProofFillsStrip({ fills, total }: { fills: ProofFill[]; total?: 
               </span>
             </div>
             <span className={`font-mono text-xs tabular-nums font-semibold ${tone(f.bps)}`}>
-              {bpsLabel(f.bps)} {f.side}
+              {String(f.side || "").toUpperCase()} {bpsPhrase(f.bps)}
             </span>
             <span className="font-mono text-[10px] text-[#59657a]">{f.reference}</span>
             <div className="mt-0.5 flex items-center gap-2 font-mono text-[11px]">

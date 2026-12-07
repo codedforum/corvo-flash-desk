@@ -54,7 +54,11 @@ export async function POST(request: NextRequest) {
       const result = await buildExactFlashSetupTx(parsed.data);
       return NextResponse.json({ ok: true, ...result });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not build setup transaction";
+      // Only the guard messages written in flash-service reach the client; anything else is logged.
+      const raw = err instanceof Error ? err.message : "";
+      const isGuardMessage = /^(Order message|Setup contains|Delegation )/.test(raw);
+      if (!isGuardMessage) console.error("[setup-tx]", err);
+      const msg = isGuardMessage ? raw : "Could not build setup transaction";
       return NextResponse.json({ ok: false, error: msg }, { status: 422 });
     }
   });

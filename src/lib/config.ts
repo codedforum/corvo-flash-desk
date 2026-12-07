@@ -16,7 +16,7 @@ const EnvSchema = z.object({
 
   PORT: z.coerce.number().int().positive().optional().default(3200),
   CACHE_TTL_MS: z.coerce.number().int().positive().optional().default(60_000),
-  RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().optional().default(120),
+  RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().optional().default(240),
 
   DEFAULT_VS_CURRENCY: z.string().min(2).max(10).optional().default("usd"),
   DEFAULT_MARKETS_PER_PAGE: z.coerce.number().int().positive().optional().default(25),
@@ -98,6 +98,7 @@ const EnvSchema = z.object({
   WALLET_STORE_PATH: z.string().optional().default("data/wallets.json"),
   FILLS_STORE_PATH: z.string().optional().default("data/fills.json"),
   ORDERS_STORE_PATH: z.string().optional().default("data/orders.json"),
+  RECEIPTS_STORE_PATH: z.string().optional().default("data/receipts.json"),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
@@ -176,6 +177,7 @@ export function getConfig(): AppConfig {
     WALLET_STORE_PATH: process.env.WALLET_STORE_PATH || undefined,
     FILLS_STORE_PATH: process.env.FILLS_STORE_PATH || undefined,
     ORDERS_STORE_PATH: process.env.ORDERS_STORE_PATH || undefined,
+    RECEIPTS_STORE_PATH: process.env.RECEIPTS_STORE_PATH || undefined,
   });
 
   if (!parsed.success) {

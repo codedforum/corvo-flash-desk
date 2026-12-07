@@ -18,12 +18,50 @@ Someone about to buy a young Solana pool needs two answers that a normal swap sc
 Corvo Flash answers the first with a gate that controls the buy button and the second with a fill grade
 in basis points.
 
+## What was built from 1 Dec 2026
+
+The routing rails underneath (`omni-dex-trader`: Jupiter and Definitive Flash quotes, SPL approvals,
+transaction building) pre-date the hackathon and are infrastructure, not the submission. Everything below
+was built during the hackathon window, and it is the part that is being entered.
+
+**1. A CoinGecko signal layer that gates the signature.** Seven published rules run against CoinGecko
+onchain data before a buy can be signed: creator mint authority, creator freeze authority, top-10 holder
+concentration, dev wallet share, pool age, pool depth for the chosen size, and route price against the
+market. The result is one of `Buy unlocked`, `Size down`, or `Buy locked`, and it controls the button
+rather than advising next to it. Sources: `/onchain/networks/solana/tokens/{mint}/info`,
+`.../tokens/{mint}/top_holders`, `.../tokens/{mint}/top_traders`, and `.../pools/{pool}/ohlcv/{timeframe}`.
+
+**2. An execution-quality layer that grades what was actually paid.** Every fill is graded against the
+1-second candle it landed in, using the average price other wallets traded at inside that second, and the
+result is stored in basis points alongside the transaction. Micro-fills are graded with the same maths, so
+the number is comparable across sizes. Implementation: `lib/grade.mjs`, side-aware cost maths,
+`GET /api/grade`.
+
+**3. A wallet cost audit.** Any Solana wallet can be audited across its recent swaps, with two-leg swaps
+valued at the market price for the minute they landed and token-account rent adjustments so a closed
+account is not counted as a loss. Implementation: `lib/audit.mjs`, `GET /api/audit?wallet=...`.
+
+**4. Pool autopsies.** A 30-second window replay of a pool showing exit sellers and drawdown timestamps,
+built from CoinGecko trade and candle data. Implementation: `/study?view=autopsy`.
+
+**5. Receipt verification that survives history pruning.** A reported swap signature is confirmed on
+chain, and once confirmed the signer set is persisted, so the verification stays true even after the
+public nodes prune the block. Implementation: `src/lib/receipt-store.ts` plus a ranked Helius and Alchemy
+RPC pool.
+
+Nothing in this list is a mock-up: the gate, the grader, the audit, the autopsies, and the proof fills
+are all served by the live API routes listed above.
+
 ## Four-surface workspace
 
 - **`/` Overview:** live CoinGecko megafilter pool tape, clickable 7-rule gate preview, headline cohort persistence findings, and recent graded proof fills.
 - **`/trade` Trade Desk:** candlestick chart (`1m` to `1h`), Definitive Flash and Jupiter route quotes, market and limit order execution, inline **Gate Proof & Holders** drawer (`?panel=gate`), SPL approval scanner/revoker, paper mode, portfolio, and PnL share cards.
 - **`/audit` Audit & Grade Hub:** three unified tabs (`?tab=wallet|fill|rank`) covering multi-fill Solana wallet cost auditing, the standalone **1-second Fill Grader**, and **Cohort Rank** lookup across tracked launches.
-- **`/study` 488-Launch Lab:** empirical Solana cohort persistence matrix (`3,484` wallets across cohorts A, B, C), interactive profit-concentration selector, and **30-Second Pool Autopsies** (`?view=autopsy`) showing exit sellers and drawdown timestamps.
+- **`/study` Rolling Launch Lab:** empirical Solana cohort persistence matrix over a rolling poll of
+  pools (240 polled, 196 with trader data, 1,468 clean wallets at the 7 Dec 2026 snapshot, and the
+  live counters are printed at the top of the page and served by `GET /api/study`), interactive
+  profit-concentration selector, and **30-Second Pool Autopsies** (`?view=autopsy`) showing exit
+  sellers and drawdown timestamps.
 - **`/methodology` Methodology & Stated Limits:** exact thresholds, honest 1-second reference pricing rules, infrastructure bot filters, and CoinGecko Onchain endpoint budget policy.
 
 Legacy paths (`/gate`, `/wallet-rank`, `/autopsy`) redirect cleanly to their unified workspace tabs.
@@ -146,15 +184,48 @@ npm test                      # audit, botfilter, gate, proof-fills, and rpc-ran
 The gate, tape, grader, wallet audit, and paper desk need only `CG_API_KEY`. Live order submission
 additionally needs `FLASH_API_KEY` and `FLASH_SUBMIT_ENABLED=true`.
 
+## Demo video
+
+A two-minute walkthrough of the live app is linked on the submission page and here:
+
+https://corvoflash.xyz/demo/corvoflash-demo.mp4 (96 seconds, recorded from production on 7 Dec 2026)
+
+### Placing a gated mainnet fill
+
+`scripts/clean-fill.cjs` is the runner used to produce the proof fills. It quotes through Jupiter, signs
+with a local keypair, sends, then reports the signature to the desk so the receipt is verified on chain
+and the fill is graded against its own second.
+
+```bash
+SOLANA_KEYPAIR=<base58 or JSON array> node scripts/clean-fill.cjs \
+  --mint DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 --usd 12 --side buy --symbol BONK
+```
+
+Add `--dry` to quote, build and sign without sending.
+
+### Guard suite
+
+The repository ships the HTTP guard suite used during the build:
+
+```bash
+BASE=http://localhost:3000 node tests/guard-tests.mjs
+```
+
+It covers cross-site write refusal, forged and foreign receipt handling, real-signer confirmation,
+rate-limit spoof resistance, JSON 404s, legacy redirects, cache headers, and the Telegram fail-closed
+paths. All checks pass against a production build.
+
 ## Screenshots
+
+Captured from https://corvoflash.xyz on 7 Dec 2026.
 
 | Live tape and gate | Trade desk |
 | --- | --- |
 | ![Live tape and gate](docs/screenshots/1-home-live-gate.png) | ![Trade desk](docs/screenshots/2-trade-desk.png) |
 
-| Real fill, graded | Desk on a phone |
-| --- | --- |
-| ![Graded fill](docs/screenshots/3-graded-real-fill.png) | ![Mobile desk](docs/screenshots/4-trade-mobile.png) |
+| Real fill, graded | Desk on a phone | Pool autopsy |
+| --- | --- | --- |
+| ![Graded fill](docs/screenshots/3-graded-real-fill.png) | ![Mobile desk](docs/screenshots/4-trade-mobile.png) | ![Pool autopsy](docs/screenshots/5-pool-autopsy.png) |
 
 ## License
 

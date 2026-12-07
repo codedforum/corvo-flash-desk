@@ -103,7 +103,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
       </motion.section>
 
       {/* Gate Rules & Execution Maths */}
-      <MotionReveal delay={0.04} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <MotionReveal delay={0.04} immediate className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-7 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f97316]">
             1. Pre-Trade Gate Rules (Env Driven)
@@ -184,7 +184,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
       </MotionReveal>
 
       {/* Bot Filter + Live API Budget */}
-      <MotionReveal delay={0.08} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <MotionReveal delay={0.08} immediate className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
             3. Bot &amp; Infrastructure Filter (lib/botfilter.mjs)

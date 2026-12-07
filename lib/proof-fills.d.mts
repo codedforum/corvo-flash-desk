@@ -14,3 +14,4 @@ export interface ProofFillRow {
 export function cleanSymbol(symbol: unknown, known?: { symbol?: string }): string;
 export function mergeProofFills(stored?: ProofFillRow[], seeds?: ProofFillRow[], limit?: number): ProofFillRow[];
 export function bpsLabel(bps: unknown): string;
+export function bpsPhrase(bps: unknown): string;

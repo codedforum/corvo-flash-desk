@@ -101,12 +101,35 @@ export function listAllPersistedOrders(limit = 200): PersistedOrderRecord[] {
   return items.slice(0, Math.max(1, Math.min(500, limit)));
 }
 
+const MAX_STORED_ORDERS = 250;
+// Paper rows are anonymous, so they get their own small budget and can never push real fills out of the store.
+const MAX_STORED_PAPER_ORDERS = 40;
+
 export function savePersistedOrder(entry: PersistedOrderRecord): PersistedOrderRecord[] {
   const cfg = getConfig();
   const filePath = resolveStorePath(cfg.ORDERS_STORE_PATH);
   const current = readJsonArray<PersistedOrderRecord>(filePath);
-  const filtered = current.filter((item) => item.id !== entry.id);
-  const next = [entry, ...filtered].slice(0, 250);
+  const filtered = current.filter(
+    (item) => item.id !== entry.id && !(entry.signature && item.signature === entry.signature)
+  );
+  let paperKept = 0;
+  const next = [entry, ...filtered]
+    .filter((item) => item.venue !== "paper" || ++paperKept <= MAX_STORED_PAPER_ORDERS)
+    .slice(0, MAX_STORED_ORDERS);
   writeJsonAtomic(filePath, next);
   return next;
+}
+
+// Only server-submitted Flash orders and on-chain verified swaps count against the daily cap,
+// so anonymous unverified rows cannot exhaust it.
+export function countsTowardDailyCap(o: PersistedOrderRecord): boolean {
+  if (o.venue === "paper") return false;
+  return o.status !== "UNVERIFIED" && o.status !== "FAILED_ONCHAIN";
+}
+
+export function todaysCountedSpendUsd(): number {
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  return listAllPersistedOrders(500)
+    .filter((o) => typeof o.createdAt === "string" && o.createdAt.startsWith(todayPrefix) && countsTowardDailyCap(o))
+    .reduce((sum, o) => sum + (Number.isFinite(o.sizeUsd) ? o.sizeUsd : 0), 0);
 }

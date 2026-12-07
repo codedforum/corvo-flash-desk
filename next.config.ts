@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Retired Tail Ledger static pages still sit in public/, so send them to the live routes.
+  async redirects() {
+    return [
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/gate.html", destination: "/trade?panel=gate", permanent: true },
+      { source: "/methodology.html", destination: "/methodology", permanent: true },
+      { source: "/trade.html", destination: "/trade", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

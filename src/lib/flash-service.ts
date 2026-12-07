@@ -8,6 +8,7 @@ import {
 } from "@solana/web3.js";
 import bs58 from "bs58";
 import { getConfig } from "./config";
+import { getCachedReceipt, saveCachedReceipt } from "./receipt-store";
 import { rankedRpcEndpoints, rpcFetch } from "./solana-endpoints";
 
 export const WSOL_MINT = "So11111111111111111111111111111111111111112";
@@ -45,6 +46,75 @@ export function getSolanaConnection(): Connection {
   // ranked pool instead of pinning every wallet call to one node.
   const primary = rankedRpcEndpoints()[0]?.url ?? cfg.SOLANA_RPC_URL;
   return new Connection(primary, { commitment: "confirmed", fetch: rpcFetch });
+}
+
+export type SwapVerification = "confirmed" | "failed_onchain" | "not_signer" | "unable_to_verify";
+
+type RpcTxResult = {
+  meta?: { err?: unknown } | null;
+  transaction?: { message?: { accountKeys?: unknown[]; header?: { numRequiredSignatures?: number } } };
+} | null;
+
+// Confirms a client-reported swap signature on chain. Pruned nodes answer null for older
+// transactions, so every node is asked before giving up, and a missing or unreachable answer
+// is "unable_to_verify", never a negative result.
+export async function verifySwapSignature(signature: string, funder: string): Promise<SwapVerification> {
+  // A receipt already read is a settled fact. Pruned history must never turn a
+  // previously confirmed signature into an unknown.
+  const cached = getCachedReceipt(signature);
+  if (cached) {
+    if (!cached.signers.includes(funder)) return "not_signer";
+    return cached.failed ? "failed_onchain" : "confirmed";
+  }
+  const body = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "getTransaction",
+    params: [signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0, encoding: "json" }],
+  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 2_500));
+    for (const endpoint of rankedRpcEndpoints()) {
+      let tx: RpcTxResult = null;
+      try {
+        const res = await fetch(endpoint.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          signal: AbortSignal.timeout(4_000),
+          cache: "no-store",
+        });
+        if (!res.ok) continue;
+        const json = (await res.json().catch(() => null)) as { result?: RpcTxResult } | null;
+        tx = json?.result ?? null;
+      } catch {
+        continue;
+      }
+      if (!tx) continue;
+      const keys = Array.isArray(tx.transaction?.message?.accountKeys) ? tx.transaction!.message!.accountKeys! : [];
+      const signers = Number(tx.transaction?.message?.header?.numRequiredSignatures ?? 0);
+      const signerKeys = keys.slice(0, Number.isFinite(signers) && signers > 0 ? signers : 1).map(String);
+      const failed = Boolean(tx.meta?.err);
+      try {
+        saveCachedReceipt({
+          sig: signature,
+          signers: signerKeys,
+          failed,
+          slot: typeof (tx as { slot?: number }).slot === "number" ? (tx as { slot: number }).slot : null,
+          blockTime:
+            typeof (tx as { blockTime?: number }).blockTime === "number"
+              ? (tx as { blockTime: number }).blockTime
+              : null,
+          verifiedAt: new Date().toISOString(),
+        });
+      } catch {
+        // caching is an optimisation, never a gate
+      }
+      if (!signerKeys.includes(funder)) return "not_signer";
+      return failed ? "failed_onchain" : "confirmed";
+    }
+  }
+  return "unable_to_verify";
 }
 
 export function getFlashSafetyStatus() {

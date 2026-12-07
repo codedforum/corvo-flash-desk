@@ -59,7 +59,7 @@ export function OverviewView({
     try {
       const [ovRes, fillsRes] = await Promise.all([
         fetch("/api/study/overview", { cache: "no-store" }),
-        fetch("/api/fills?limit=6", { cache: "no-store" }),
+        fetch("/api/fills?limit=6&shape=proof", { cache: "no-store" }),
       ]);
       if (!ovRes.ok) throw new Error(`HTTP ${ovRes.status}`);
       const json = (await ovRes.json()) as StudyOverviewData;
@@ -101,6 +101,10 @@ export function OverviewView({
       />
 
       <ProofFillsStrip fills={fillsState} total={fillsTotalState} />
+
+      <MotionReveal delay={0.05} immediate>
+        <TradeDeskShowcase />
+      </MotionReveal>
 
       <motion.section
         initial={{ opacity: 0, y: 12 }}
@@ -265,9 +269,6 @@ export function OverviewView({
         </div>
       </motion.section>
 
-      <MotionReveal delay={0.05}>
-        <TradeDeskShowcase />
-      </MotionReveal>
     </div>
   );
 }

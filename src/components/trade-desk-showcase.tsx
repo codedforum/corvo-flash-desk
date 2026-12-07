@@ -165,8 +165,7 @@ export function TradeDeskShowcase() {
         <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-12">
           <motion.div
             initial={{ opacity: 0, y: rise }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: EASE }}
             className="min-w-0 space-y-4 lg:col-span-5"
           >

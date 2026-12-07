@@ -742,7 +742,7 @@ export function TradeView({
     setWalletOptions(listSolanaWalletOptions());
 
     const w = typeof window !== "undefined" ? (window as BrowserWalletWindow) : null;
-    if (w?.Telegram?.WebApp?.initData?.trim()) {
+    if (safety.tgAuthConfigured && w?.Telegram?.WebApp?.initData?.trim()) {
       connectTelegramWallet();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -956,6 +956,10 @@ export function TradeView({
   }
 
   async function connectTelegramWallet() {
+    if (!safety.tgAuthConfigured) {
+      setWalletStatus("Telegram login is not configured on this server.");
+      return;
+    }
     setWalletStatus(null);
     const w = typeof window !== "undefined" ? (window as BrowserWalletWindow) : null;
     const initData = w?.Telegram?.WebApp?.initData?.trim() || "";
@@ -2620,7 +2624,7 @@ export function TradeView({
                       />
                       <div className="space-y-2.5">
                         <p className="text-[11px] leading-relaxed text-[#a1adbf]">
-                          Connect a non-custodial Solana signer or Telegram session to scan active SPL delegations and revoke any open allowance in one transaction.
+{safety.tgAuthConfigured ? 'Connect a non-custodial Solana signer or Telegram session to scan active SPL delegations and revoke any open allowance in one transaction.' : 'Connect a non-custodial Solana signer to scan active SPL delegations and revoke any open allowance in one transaction.'}
                         </p>
                         <button
                           type="button"
@@ -2894,7 +2898,9 @@ export function TradeView({
                           Fund Your Non-Custodial Solana Signer
                         </h3>
                         <p className="mt-1 text-[11px] leading-relaxed text-[#a1adbf]">
-                          Connect Phantom, Solflare, Backpack, OKX, or Telegram Auth to generate your live Solana deposit QR code and copy-ready address. Keep 0.01 SOL for fees.
+                          {safety.tgAuthConfigured
+                            ? "Connect Phantom, Solflare, Backpack, OKX, or Telegram Auth to generate your live Solana deposit QR code and copy-ready address. Keep 0.01 SOL for fees."
+                            : "Connect Phantom, Solflare, Backpack, or OKX to generate your live Solana deposit QR code and copy-ready address. Keep 0.01 SOL for fees."}
                         </p>
                       </div>
                       <button
@@ -2902,7 +2908,7 @@ export function TradeView({
                         onClick={() => setWalletModalOpen(true)}
                         className="inline-flex min-h-[38px] items-center rounded border border-[#f97316] bg-[#f97316] px-4 py-2 text-xs font-bold text-[#06080c] hover:opacity-90"
                       >
-                        Connect Wallet or Telegram First
+                        {safety.tgAuthConfigured ? "Connect Wallet or Telegram First" : "Connect Wallet First"}
                       </button>
                     </div>
                   </div>
@@ -3951,7 +3957,9 @@ export function TradeView({
           aria-label={
             walletAddress && !walletSwitchMode
               ? "Connected Account & Wallet"
-              : "Connect Solana Wallet or Telegram"
+              : safety.tgAuthConfigured
+                ? "Connect Solana Wallet or Telegram"
+                : "Connect Solana Wallet"
           }
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -4181,7 +4189,9 @@ export function TradeView({
                           Connect Non-Custodial Signer
                         </h2>
                         <p className="mt-0.5 text-[11px] text-[#8c98ad]">
-                          Choose a Solana browser wallet or authenticate with Telegram.
+                          {safety.tgAuthConfigured
+                            ? "Choose a Solana browser wallet or authenticate with Telegram."
+                            : "Choose a Solana browser wallet."}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -4236,6 +4246,7 @@ export function TradeView({
                       ))}
                     </div>
 
+                    {safety.tgAuthConfigured ? (
                     <div className="border-t border-[#1d2636] pt-3 space-y-2.5">
                       <button
                         type="button"
@@ -4291,6 +4302,8 @@ export function TradeView({
                           </div>
                         </div>
                       )}
+                    </div>
+                    ) : null}
 
                       {(showMobileLinks || walletOptions.every((o) => !o.detected)) && (
                         <div className="space-y-2 rounded border border-[#1d2636] bg-[#06080c] p-2.5 text-[11px]">
@@ -4327,7 +4340,6 @@ export function TradeView({
                       {walletStatus && (
                         <p className="text-[11px] text-[#a1adbf]">{walletStatus}</p>
                       )}
-                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>

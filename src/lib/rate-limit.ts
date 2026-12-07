@@ -76,14 +76,17 @@ const rateLimiter =
   globalForRateLimiter.__cgRateLimiter ??
   (globalForRateLimiter.__cgRateLimiter = new SlidingWindowRateLimiter());
 
+// nginx sets X-Real-IP to $remote_addr and appends the peer to X-Forwarded-For,
+// so only X-Real-IP or the last X-Forwarded-For hop can be trusted. The first hop is client supplied.
 export function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first.slice(0, 64);
-  }
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp.slice(0, 64);
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);
+    const last = hops[hops.length - 1];
+    if (last) return last.slice(0, 64);
+  }
   return "127.0.0.1";
 }
 

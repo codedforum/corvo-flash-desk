@@ -4,6 +4,19 @@ import { ZodError } from "zod";
 import { UpstreamApiError } from "./coingecko";
 import { enforceRateLimit } from "./rate-limit";
 
+export const AUTOPSY_HTTP_CACHE_TTL_SEC = 45;
+
+// Short HTTP cache for public autopsy GETs, so a page of pool cards does not
+// burn the per-IP limit on identical requests. A refresh query stays uncached.
+export function autopsyHttpCacheHeaders(refresh: boolean): Record<string, string> {
+  if (refresh) {
+    return { "Cache-Control": "private, no-store" };
+  }
+  return {
+    "Cache-Control": `public, max-age=${AUTOPSY_HTTP_CACHE_TTL_SEC}, stale-while-revalidate=60`,
+  };
+}
+
 export function searchParamsToObject(url: URL): Record<string, string> {
   const obj: Record<string, string> = {};
   url.searchParams.forEach((value, key) => {

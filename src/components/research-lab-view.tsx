@@ -43,6 +43,7 @@ export function ResearchLabView({
   );
   const [engine, setEngine] = useState<PublicStudyEngineTelemetry>(initialEngine);
   const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
 
   function switchView(nextView: ResearchViewTab, poolOverride?: string | null) {
     setView(nextView);
@@ -64,16 +65,27 @@ export function ResearchLabView({
 
   async function refreshEngineSnapshot() {
     setSyncing(true);
+    setSyncNote(null);
     try {
       const res = await fetch("/api/study/engine", {
         method: "POST",
         cache: "no-store",
       });
       if (res.ok) {
-        const next = (await res.json()) as PublicStudyEngineTelemetry;
+        const next = (await res.json()) as PublicStudyEngineTelemetry & { triggered?: boolean };
         setEngine(next);
         router.refresh();
+        if (next.triggered === false) {
+          setSyncNote("Showing the latest snapshot. The engine refreshes on its own schedule.");
+        }
+      } else if (res.status === 429) {
+        setSyncNote("Too many refreshes. Try again in a minute.");
+      } else {
+        setSyncNote("Sync is unavailable right now. Showing the last snapshot.");
       }
+    } catch {
+      // A dropped connection leaves the last snapshot on screen instead of throwing.
+      setSyncNote("Could not reach the server. Showing the last snapshot.");
     } finally {
       setSyncing(false);
     }
@@ -152,8 +164,15 @@ export function ResearchLabView({
                 <RefreshIcon className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
                 <span>{syncing ? "Syncing Engine..." : "Sync Live Data"}</span>
               </button>
+              {syncNote ? (
+                <span role="status" className="text-[11px] text-[#a1adbf]">
+                  {syncNote}
+                </span>
+              ) : null}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- CSV download from an API route, not a page */}
               <a
                 href="/api/study/export?format=csv"
+                download
                 className="inline-flex min-h-[32px] items-center rounded border border-[#1d2636] bg-[#06080c] px-3 py-1 text-[11px] text-[#93c5fd] hover:border-[#0052FF]"
               >
                 Export CSV

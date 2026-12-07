@@ -79,38 +79,74 @@ async function callGeminiDirect(
   model: string,
   systemPrompt: string,
   userPrompt: string
-): Promise<{ ok: boolean; status: number; content: string | null }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 16_000);
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${systemPrompt}\n\nINPUT:\n${userPrompt}` }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-          },
-        }),
-        cache: "no-store",
-        signal: controller.signal,
+): Promise<{ ok: boolean; status: number; content: string | null; model: string }> {
+  // Sibling models share quota but not demand, so a busy minute on the configured
+  // model should not take the whole panel down.
+  const models = Array.from(
+    new Set([model, "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"].filter(Boolean))
+  );
+  const payload = JSON.stringify({
+    contents: [{ parts: [{ text: `${systemPrompt}\n\nINPUT:\n${userPrompt}` }] }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: "application/json",
+    },
+  });
+  let last: { ok: boolean; status: number; content: string | null; model: string } = {
+    ok: false,
+    status: 0,
+    content: null,
+    model,
+  };
+  // The panel shows a spinner while this runs, so the whole chain is bounded.
+  const deadline = Date.now() + 11_000;
+  for (const attemptModel of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() > deadline) return last;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 16_000);
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(attemptModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+        if (!res.ok) {
+          last = { ok: false, status: res.status, content: null, model: attemptModel };
+          if (res.status === 503 || res.status === 429) {
+            await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+            continue;
+          }
+          break;
+        }
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        };
+        const parts = json.candidates?.[0]?.content?.parts ?? [];
+        // 2.5 models can emit a reasoning part first, so join the real text parts
+        const text = parts
+          .filter((p) => typeof p?.text === "string" && p.text.trim().length > 0)
+          .map((p) => (p.text as string).trim())
+          .join("")
+          .trim();
+        if (!text) {
+          last = { ok: false, status: res.status, content: null, model: attemptModel };
+          break;
+        }
+        return { ok: true, status: res.status, content: text, model: attemptModel };
+      } catch {
+        last = { ok: false, status: 502, content: null, model: attemptModel };
+      } finally {
+        clearTimeout(timer);
       }
-    );
-    if (!res.ok) return { ok: false, status: res.status, content: null };
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const content = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
-    if (!content) return { ok: false, status: res.status, content: null };
-    return { ok: true, status: res.status, content };
-  } catch {
-    return { ok: false, status: 502, content: null };
-  } finally {
-    clearTimeout(timer);
+    }
   }
+  return last;
 }
 
 export async function generateDeskBrainBrief(input: {
@@ -201,6 +237,7 @@ export async function generateDeskBrainBrief(input: {
           );
           if (gemRes.ok && gemRes.content) {
             content = gemRes.content;
+            modelUsed = gemRes.model;
           } else {
             errors.push(`Gemini HTTP ${gemRes.status}`);
           }
@@ -252,7 +289,9 @@ export async function generateDeskBrainBrief(input: {
       observations: cachedResult.data.observations,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Brain upstream unavailable";
+    // Upstream provider names and status codes stay in the server log.
+    console.error("[desk-brain]", err instanceof Error ? err.message : err);
+    const msg = "Model route unavailable. Try again shortly.";
     return {
       available: false,
       model: cfg.RELAYSTATION_MODEL,

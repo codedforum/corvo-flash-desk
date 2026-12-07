@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchParamsToObject, withApiGuard } from "@/lib/api-handler";
+import { autopsyHttpCacheHeaders, searchParamsToObject, withApiGuard } from "@/lib/api-handler";
 import { getAutopsyDetail } from "@/lib/autopsy-service";
 import { AutopsyPoolParamSchema, AutopsyQuerySchema } from "@/lib/study-schemas";
 
@@ -15,10 +15,14 @@ export async function GET(
     const raw = searchParamsToObject(request.nextUrl);
     const parsed = AutopsyQuerySchema.parse(raw);
 
-    const result = await getAutopsyDetail(validPool, parsed.refresh === "true");
-    return NextResponse.json({
-      ...result.data,
-      cache: result.cache,
-    });
+    const refresh = parsed.refresh === "true";
+    const result = await getAutopsyDetail(validPool, refresh);
+    return NextResponse.json(
+      {
+        ...result.data,
+        cache: result.cache,
+      },
+      { headers: autopsyHttpCacheHeaders(refresh) }
+    );
   });
 }

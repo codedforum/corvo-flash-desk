@@ -5,8 +5,9 @@ import {
   getFlashSafetyStatus,
   listFlashOrders,
   submitFlashOrder,
+  verifySwapSignature,
 } from "@/lib/flash-service";
-import { listPersistedOrders, listAllPersistedOrders, savePersistedOrder } from "@/lib/fills-store";
+import { listPersistedOrders, savePersistedOrder, todaysCountedSpendUsd } from "@/lib/fills-store";
 
 export const dynamic = "force-dynamic";
 
@@ -79,16 +80,33 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const todayPrefix = new Date().toISOString().slice(0, 10);
-      const todaySpend = listAllPersistedOrders(200)
-        .filter((o) => o.createdAt.startsWith(todayPrefix) && o.venue !== "paper")
-        .reduce((s, o) => s + o.sizeUsd, 0);
-      if (todaySpend + input.sizeUsd > safety.dailyCapUsd) {
+      const todaySpend = todaysCountedSpendUsd();
+      if (input.venue === "definitive-flash" && todaySpend + input.sizeUsd > safety.dailyCapUsd) {
         return NextResponse.json(
           { ok: false, error: `Daily cap ($${safety.dailyCapUsd}) reached.` },
           { status: 400 }
         );
       }
+    }
+
+    let jupiterStatus: string | null = null;
+    if (input.venue === "jupiter") {
+      // A Jupiter receipt is only a claim until the chain shows the funder signed it.
+      if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(input.txSignature)) {
+        return NextResponse.json(
+          { ok: false, error: "A Jupiter receipt needs the broadcast transaction signature." },
+          { status: 400 }
+        );
+      }
+      const verdict = await verifySwapSignature(input.txSignature, input.funderAddress);
+      if (verdict === "not_signer") {
+        return NextResponse.json(
+          { ok: false, error: "That transaction was not signed by this wallet." },
+          { status: 400 }
+        );
+      }
+      jupiterStatus =
+        verdict === "confirmed" ? "CONFIRMED" : verdict === "failed_onchain" ? "FAILED_ONCHAIN" : "UNVERIFIED";
     }
 
     if (input.venue === "jupiter" || input.venue === "paper") {
@@ -104,7 +122,7 @@ export async function POST(request: NextRequest) {
         maxSlippageBps: input.maxSlippageBps,
         orderId: null,
         signature: input.txSignature || null,
-        status: input.venue === "paper" ? "PAPER_SIMULATED" : "SUBMITTED",
+        status: input.venue === "paper" ? "PAPER_SIMULATED" : jupiterStatus ?? "UNVERIFIED",
         quotedOutUi: input.quotedOutUi ?? null,
         feeBps: 0,
         createdAt: new Date().toISOString(),
