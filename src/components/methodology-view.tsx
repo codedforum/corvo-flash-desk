@@ -187,7 +187,7 @@ export function MethodologyView({ data }: { data: MethodologyPayload }) {
       <MotionReveal delay={0.08} immediate className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="corvo-card-interactive rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 lg:col-span-6 hover:border-[#2b374d]">
           <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#93c5fd]">
-            3. Bot &amp; Infrastructure Filter (lib/botfilter.mjs)
+            3. Bot &amp; Infrastructure Filter
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#a1adbf]">
             Fresh-token top traders often include routing aggregators (for example, one observed wallet held 300K tokens with ~$146M realized PnL). Flags are applied before computing cohort statistics and shown visibly per row, never silently dropped.

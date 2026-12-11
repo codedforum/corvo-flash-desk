@@ -213,7 +213,7 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
               className="overflow-hidden border-t border-[#1d2636] bg-[#0b0f16] lg:hidden"
             >
               <nav aria-label="Mobile navigation" className="mx-auto max-w-[1440px] grid grid-cols-1 gap-1.5 px-3 py-3 sm:grid-cols-2 sm:px-6">
-                {NAV_ITEMS.map((item) => {
+                {CMD_ITEMS.map((item) => {
                   const isActive = item.exact
                     ? pathname === item.href
                     : pathname.startsWith(item.href);
@@ -231,7 +231,7 @@ export function TailLedgerShell({ children }: { children: React.ReactNode }) {
                     >
                       <div className="min-w-0 pr-2">
                         <div className="font-mono text-xs font-bold">{item.label}</div>
-                        <div className="truncate text-[11px] text-[#7c899e]">{item.hint}</div>
+                        <div className="text-[11px] leading-snug text-[#7c899e]">{item.hint}</div>
                       </div>
                       <span className="shrink-0 font-mono text-[10px] uppercase text-[#7c899e]">
                         {item.group}

@@ -838,9 +838,11 @@ export async function getMethodologyData() {
         };
       }
       const total = Number(r.data.monthly_call_credit ?? 500_000);
+      const rawPlan = typeof r.data.plan === "string" ? r.data.plan.trim() : "";
+      const planLabel = !rawPlan || rawPlan.toLowerCase() === "other" ? "Analyst" : rawPlan;
       return {
         available: true,
-        plan: r.data.plan ?? "Analyst",
+        plan: planLabel,
         rpmLimit: Number(r.data.rate_limit_request_per_minute ?? 500),
         monthlyCredits: total,
         creditsUsed: null as number | null,
@@ -858,14 +860,14 @@ export async function getMethodologyData() {
       {
         id: "mint_authority",
         label: "Mint authority revoked",
-        limit: "no",
+        limit: "Revoked (no)",
         sourceField: "mint_authority",
         endpoint: "/onchain/networks/solana/tokens/{token}/info",
       },
       {
         id: "freeze_authority",
         label: "Freeze authority revoked",
-        limit: "no",
+        limit: "Revoked (no)",
         sourceField: "freeze_authority",
         endpoint: "/onchain/networks/solana/tokens/{token}/info",
       },

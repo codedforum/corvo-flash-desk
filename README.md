@@ -186,9 +186,9 @@ additionally needs `FLASH_API_KEY` and `FLASH_SUBMIT_ENABLED=true`.
 
 ## Demo video
 
-A two-minute walkthrough of the live app is linked on the submission page and here:
+A narrated walkthrough of the live app, 1 minute 7 seconds, 1080p, broadcast-mastered audio (`-16 LUFS`), and fast-start web streaming. Extruded subtitles follow the voice. The camera sits on a slight angle, then straightens and zooms into the control that is clicked: the Trade button, the unlocked buy, the one-second grade, and the autopsy card. It opens on the 3D monolith, then the real desk.
 
-https://corvoflash.xyz/demo/corvoflash-demo.mp4 (82 seconds, narrated, recorded from production on 7 Dec 2026)
+Live video: https://corvoflash.xyz/demo/corvoflash-demo.mp4
 
 ### Placing a gated mainnet fill
 

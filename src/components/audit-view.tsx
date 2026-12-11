@@ -334,7 +334,11 @@ export function AuditView({
         >
           <WalletRankView
             initialData={initialRankData}
-            initialAddress={wallet || initialWallet}
+            initialAddress={
+              SOLANA_ADDRESS_RE.test((wallet || initialWallet).trim())
+                ? (wallet || initialWallet).trim()
+                : ""
+            }
             embedded
           />
         </motion.div>
@@ -360,7 +364,7 @@ export function AuditView({
             spellCheck={false}
             autoComplete="off"
             aria-invalid={error ? "true" : undefined}
-            className="h-11 w-full rounded-lg border border-[#1d2636] bg-[#0b0f16] pl-3 pr-9 font-mono text-sm text-[#f4f5f7] outline-none transition-colors placeholder:text-[#59657a] focus:border-[#f97316]/70"
+            className="h-11 w-full rounded-lg border border-[#1d2636] bg-[#0b0f16] pl-3 pr-11 font-mono text-sm text-[#f4f5f7] outline-none transition-colors placeholder:text-[#59657a] focus:border-[#f97316]/70"
           />
           {wallet ? (
             <button

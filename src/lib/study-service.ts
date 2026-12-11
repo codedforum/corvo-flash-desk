@@ -4,6 +4,17 @@ import path from "node:path";
 import { getConfig } from "./config";
 import { sanitizeHttpsUrl } from "./schemas";
 import { getSolanaAccountBalance } from "./solana-rpc";
+
+function decodeSymbol(raw: string | null | undefined): string {
+  if (!raw) return "";
+  return raw
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&apos;", "'");
+}
 import {
   BotConfigThresholds,
   BotFlagReason,
@@ -185,7 +196,7 @@ function loadAndComputeStudyIndex(): ComputedStudyIndex {
 
     const normalized: StudyTraderRow = {
       token: r.token,
-      symbol: r.symbol || tokenMeta.symbol,
+      symbol: decodeSymbol(r.symbol || tokenMeta.symbol),
       pool: tokenMeta.pool,
       cohort,
       created: tokenMeta.created,
@@ -234,7 +245,7 @@ function loadAndComputeStudyIndex(): ComputedStudyIndex {
 
     return {
       token: t.token,
-      symbol: t.symbol,
+      symbol: decodeSymbol(t.symbol),
       pool: t.pool,
       created: t.created,
       cohort,
@@ -331,7 +342,7 @@ function loadAndComputeStudyIndex(): ComputedStudyIndex {
 
     entry.cells[r.token] = {
       token: r.token,
-      symbol: r.symbol,
+      symbol: decodeSymbol(r.symbol),
       cohort: r.cohort,
       realized: r.realized,
       unrealized: r.unrealized,

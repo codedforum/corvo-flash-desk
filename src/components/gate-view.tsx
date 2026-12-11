@@ -16,7 +16,7 @@ import {
 import { AttributionBanner, SourceRequestBadge } from "./source-badge";
 import { DeskBrainPanel } from "./desk-brain-panel";
 import { GateStatusIrisSvg, Premium3DStage } from "./visuals";
-import { formatCompactUsd, formatDateTimeUtc, formatFillBps, formatPriceUsd, shortAddress } from "./format";
+import { formatCompactUsd, formatDateTimeUtc, formatFillBps, formatGateCheckValue, formatPriceUsd, shortAddress } from "./format";
 import { orbAddressUrl, orbTokenUrl } from "@/lib/orb";
 import type {
   GateCandidateItem,
@@ -815,10 +815,10 @@ export function GateView({
                                 )}
                               </td>
                               <td className="px-3 py-2.5 text-[#f4f5f7]">
-                                {c.value !== null && c.value !== undefined ? String(c.value) : "--"}
+                                {formatGateCheckValue(c.id, c.value)}
                               </td>
                               <td className="px-3 py-2.5 text-[#7c899e]">
-                                {c.limit !== null && c.limit !== undefined ? String(c.limit) : "--"}
+                                {formatGateCheckValue(c.id, c.limit)}
                               </td>
                               <td className="px-3 py-2.5 text-[#7c899e]">
                                 {String(c.raw ?? "--").slice(0, 24)}

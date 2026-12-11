@@ -265,11 +265,21 @@ export function StudyView({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d2636] px-4 py-2.5 font-mono text-xs">
             <div className="flex flex-wrap items-center gap-3 tabular-nums">
               <span className="text-[#f4f5f7] font-semibold">
-                {data.totals.matchingWallets} wallets
+                {data.totals.matchingWallets.toLocaleString("en-US")} tracked wallets
               </span>
-              <span className="text-[#22c55e]">{data.totals.repeatWallets} repeat</span>
-              <span className="text-[#a1adbf]">{data.totals.oneHitWallets} one-hit</span>
+              <span className="text-[#22c55e]">{data.totals.repeatWallets} repeat winners</span>
+              <span className="text-[#a1adbf]">{data.totals.oneHitWallets} one-hit winners</span>
               <span className="text-[#f59e0b]">{data.totals.flaggedWallets} w/ bot flag</span>
+              {(() => {
+                const nonWin =
+                  data.totals.matchingWallets -
+                  data.totals.repeatWallets -
+                  data.totals.oneHitWallets -
+                  data.totals.flaggedWallets;
+                return nonWin > 0 ? (
+                  <span className="text-[#7c899e]">{nonWin} $0/loss</span>
+                ) : null;
+              })()}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -301,28 +311,43 @@ export function StudyView({
                   <th className="sticky left-0 z-20 min-w-[165px] sm:min-w-[230px] border-r border-[#1d2636] bg-[#06080c] px-2.5 py-2 text-left sm:px-3">
                     Wallet (Clean Wins / Net PnL)
                   </th>
-                  {data.tokens.map((t) => (
-                    <th
-                      key={t.token}
-                      title={`${t.symbol} (Cohort ${t.cohort}), Created ${formatDateTimeUtc(
-                        t.created
-                      )}, Top1 ${(t.top1Share * 100).toFixed(0)}%`}
-                      className="min-w-[78px] border-r border-[#1d2636] px-1.5 py-2 text-center font-normal"
-                    >
-                      <div className="flex flex-col items-center gap-1">
-                        <span
-                          className={`rounded border px-1 text-[10px] font-bold ${
-                            COHORT_BADGE[t.cohort ?? "C"]
-                          }`}
+                  {(() => {
+                    const symCounts = new Map<string, number>();
+                    for (const tok of data.tokens) {
+                      const k = tok.symbol.toLowerCase();
+                      symCounts.set(k, (symCounts.get(k) ?? 0) + 1);
+                    }
+                    return data.tokens.map((t) => {
+                      const isDup = (symCounts.get(t.symbol.toLowerCase()) ?? 0) > 1;
+                      return (
+                        <th
+                          key={t.token}
+                          title={`${t.symbol} (${shortAddress(t.token, 4, 4)}, Cohort ${t.cohort}), Created ${formatDateTimeUtc(
+                            t.created
+                          )}, Top1 ${(t.top1Share * 100).toFixed(0)}%`}
+                          className="min-w-[78px] border-r border-[#1d2636] px-1.5 py-2 text-center font-normal"
                         >
-                          {t.cohort}
-                        </span>
-                        <span className="max-w-[70px] truncate font-semibold text-[#f4f5f7]">
-                          {t.symbol}
-                        </span>
-                      </div>
-                    </th>
-                  ))}
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span
+                              className={`rounded border px-1 text-[10px] font-bold ${
+                                COHORT_BADGE[t.cohort ?? "C"]
+                              }`}
+                            >
+                              {t.cohort}
+                            </span>
+                            <span className="max-w-[70px] truncate font-semibold text-[#f4f5f7]">
+                              {t.symbol}
+                            </span>
+                            {isDup && (
+                              <span className="text-[9px] text-[#7c899e]">
+                                {t.token.slice(0, 4)}
+                              </span>
+                            )}
+                          </div>
+                        </th>
+                      );
+                    });
+                  })()}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1d2636]">

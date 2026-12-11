@@ -114,9 +114,9 @@ export function OverviewView({
       >
         <div className="grid grid-cols-1 items-center gap-5 p-4 sm:p-6 lg:grid-cols-12">
           <div className="min-w-0 space-y-3.5 lg:col-span-7">
-            <h1 className="text-2xl font-bold tracking-tight text-[#f4f5f7] sm:text-4xl">
+            <h2 className="text-2xl font-bold tracking-tight text-[#f4f5f7] sm:text-4xl">
               {data.headline.question}
-            </h1>
+            </h2>
             <p className="max-w-2xl text-xs leading-relaxed text-[#a1adbf] sm:text-sm">
               {data.headline.verdict}
             </p>

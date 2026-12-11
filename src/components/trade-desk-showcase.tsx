@@ -169,9 +169,9 @@ export function TradeDeskShowcase() {
             transition={{ duration: 0.5, ease: EASE }}
             className="min-w-0 space-y-4 lg:col-span-5"
           >
-            <h2 id="desk-heading" className="text-2xl font-bold tracking-tight text-[#f4f5f7] text-balance sm:text-3xl">
+            <h1 id="desk-heading" className="text-2xl font-bold tracking-tight text-[#f4f5f7] text-balance sm:text-3xl">
               Every buy passes the gate before you can sign it.
-            </h2>
+            </h1>
             <p className="max-w-xl text-sm leading-relaxed text-[#c3ccd9]">
               The Trade Desk is a Solana terminal built around one rule: the buy button stays locked until
               CoinGecko&apos;s token and holder data clear a published gate. Pick any pool on the live tape and

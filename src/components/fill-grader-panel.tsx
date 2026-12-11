@@ -145,36 +145,41 @@ function GradeCandleSvg({ gradeData }: { gradeData: GradeFillResponse }) {
           </g>
         )}
 
-        {paidPrice > 0 && (
-          <g>
-            <line
-              x1={padX}
-              y1={yFor(paidPrice)}
-              x2={width - padX}
-              y2={yFor(paidPrice)}
-              stroke="#f97316"
-              strokeWidth="1.8"
-            />
-            <rect
-              x={width - padX - 148}
-              y={Math.max(4, yFor(paidPrice) - 18)}
-              width="148"
-              height="16"
-              rx="3"
-              fill="#f97316"
-            />
-            <text
-              x={width - padX - 142}
-              y={Math.max(15, yFor(paidPrice) - 7)}
-              fill="#06080c"
-              fontFamily="ui-monospace, monospace"
-              fontSize="9"
-              fontWeight="700"
-            >
-              PAID {formatPriceUsd(paidPrice)}
-            </text>
-          </g>
-        )}
+        {paidPrice > 0 && (() => {
+          const py = yFor(paidPrice);
+          const placeBelow = py < 28 || (refPrice > 0 && Math.abs(py - yFor(refPrice)) < 22);
+          const boxY = placeBelow ? Math.min(height - 20, py + 4) : Math.max(4, py - 20);
+          return (
+            <g>
+              <line
+                x1={padX}
+                y1={py}
+                x2={width - padX}
+                y2={py}
+                stroke="#f97316"
+                strokeWidth="1.8"
+              />
+              <rect
+                x={width - padX - 152}
+                y={boxY}
+                width="152"
+                height="16"
+                rx="3"
+                fill="#f97316"
+              />
+              <text
+                x={width - padX - 146}
+                y={boxY + 11}
+                fill="#06080c"
+                fontFamily="ui-monospace, monospace"
+                fontSize="9"
+                fontWeight="700"
+              >
+                PAID {formatPriceUsd(paidPrice)}
+              </text>
+            </g>
+          );
+        })()}
       </svg>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#a1adbf]">
         <span>Resolution: {gradeData.candleResolution}</span>

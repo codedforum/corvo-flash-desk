@@ -64,6 +64,10 @@ export function WalletRankView({
       setError("Paste a Solana wallet address to rank it against the winning cohort.");
       return;
     }
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed)) {
+      setError("Enter a valid Solana wallet address (32 to 44 base58 characters).");
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -185,7 +189,7 @@ export function WalletRankView({
                   <span>{shortAddress(s.address, 4, 4)}</span>
                   <span className="text-[#7c899e] tabular-nums">
                     {isExcludedSample
-                      ? `(excluded, ${s.flaggedCount} flag)`
+                      ? `(excluded, ${s.flaggedCount} ${s.flaggedCount === 1 ? "flag" : "flags"})`
                       : `(${s.cleanWins}W, ${formatCompactUsd(s.cleanRealizedPnl)})`}
                   </span>
                 </button>
@@ -203,19 +207,21 @@ export function WalletRankView({
 
       {!result ? (
         <section className="rounded-lg border border-[#1d2636] bg-[#0b0f16] p-5 sm:p-6">
-          <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <Premium3DStage
-                src="/illustrations/wallet-rank-3d.webp"
-                alt="Precision CNC anodized titanium cryptographic seal and orbital telemetry rings"
-                badge="RANK"
-                caption="Cohort Percentile Engine"
-                accent="blue"
-                compact
-                priority
-              />
-            </div>
-            <div className="space-y-2 lg:col-span-7">
+          <div className={embedded ? "space-y-2" : "grid grid-cols-1 items-center gap-5 lg:grid-cols-12"}>
+            {!embedded && (
+              <div className="lg:col-span-5">
+                <Premium3DStage
+                  src="/illustrations/wallet-rank-3d.webp"
+                  alt="Precision CNC anodized titanium cryptographic seal and orbital telemetry rings"
+                  badge="RANK"
+                  caption="Cohort Percentile Engine"
+                  accent="blue"
+                  compact
+                  priority
+                />
+              </div>
+            )}
+            <div className={embedded ? "space-y-2" : "space-y-2 lg:col-span-7"}>
               <h2 className="text-base font-bold text-[#f4f5f7]">
                 Inspect Clean Wins, Realized PnL, and Bot Flags
               </h2>

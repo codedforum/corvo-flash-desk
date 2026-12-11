@@ -106,12 +106,35 @@ export function formatBotReason(reason: "PNL_CEILING" | "BALANCE_CEILING" | "TRA
 
 export function formatGateCheckValue(id: string, value: unknown): string {
   if (value === null || value === undefined) return "--";
+  if (id === "mint_authority" || id === "freeze_authority") {
+    const s = String(value).trim().toLowerCase();
+    if (s === "no" || s === "false" || s === "revoked") return "Revoked";
+    if (s === "yes" || s === "true" || s === "active") return "Active";
+    return String(value);
+  }
+  if (id === "honeypot") {
+    const s = String(value).trim().toLowerCase();
+    if (s === "no" || s === "false") return "No";
+    if (s === "yes" || s === "true") return "Flagged";
+    return String(value);
+  }
   if (typeof value !== "number") return String(value);
   if (!Number.isFinite(value)) return "--";
   if (id === "liquidity" || id === "size_vs_depth") return formatCompactUsd(value);
   if (id === "pool_age") return formatDurationCompact(value);
   if (id === "top10" || id === "dev_holding") return `${value.toFixed(value < 10 ? 2 : 1)}%`;
   return String(value);
+}
+
+export function decodeHtmlEntities(input: string | null | undefined): string {
+  if (!input) return "";
+  return input
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&apos;", "'");
 }
 
 export function formatFillBps(bps: number | null | undefined): string {

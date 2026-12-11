@@ -550,6 +550,13 @@ export function TradeView({
 
   const [activeTab, setActiveTab] = useState<DeskTab>("orders");
   const [orders, setOrders] = useState<PersistedOrderRecord[]>(initialOrders);
+  const visibleOrders = useMemo(
+    () =>
+      orders.filter(
+        (o) => !(o.venue === "paper" && o.symbol === "TOKEN" && Number(o.sizeUsd) <= 1)
+      ),
+    [orders]
+  );
   const [flashOrders, setFlashOrders] = useState<Array<Record<string, unknown>>>([]);
   const [recentFills] = useState<PersistedFillRecord[]>(initialFills);
   const [delegations, setDelegations] = useState<DelegatedAccountItem[]>([]);
@@ -1857,8 +1864,8 @@ export function TradeView({
 
         {/* Single-Line Market Switcher + Inline Multi-Source Token Search */}
         <div className="mt-2.5 space-y-2 border-t border-[#1d2636] pt-2 font-mono text-[11px]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto corvo-no-scrollbar whitespace-nowrap">
+          <div className="relative flex items-center justify-between gap-2">
+            <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto pr-6 corvo-no-scrollbar whitespace-nowrap">
               <span className="shrink-0 text-[#8c98ad]">Markets:</span>
               {pairPicks.map((c) => {
                 const active = tokenInput.trim() === c.token;
@@ -2046,7 +2053,7 @@ export function TradeView({
                 : "text-[#a1adbf] hover:text-[#f4f5f7]"
             }`}
           >
-            Ledger ({orders.length})
+            Ledger ({visibleOrders.length})
           </button>
         </div>
       </div>
@@ -2059,7 +2066,7 @@ export function TradeView({
             mobilePane === "trade" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className={mobilePane === "ledger" ? "hidden lg:block" : "block"}>
+          <div className={mobilePane === "ledger" ? "hidden lg:block" : "block pb-24 lg:pb-0"}>
             <PoolTerminalChart
               candles={chartCandles}
               loading={chartLoading}
@@ -2185,10 +2192,10 @@ export function TradeView({
                               </span>
                             </td>
                             <td className="px-2.5 py-1.5 text-[#f4f5f7]">
-                              {c.value !== null && c.value !== undefined ? String(c.value) : "--"}
+                              {formatGateCheckValue(c.id, c.value)}
                             </td>
                             <td className="px-2.5 py-1.5 text-[#7c899e]">
-                              {c.limit !== null && c.limit !== undefined ? String(c.limit) : "--"}
+                              {formatGateCheckValue(c.id, c.limit)}
                             </td>
                           </tr>
                         ))}
@@ -2267,7 +2274,7 @@ export function TradeView({
               <div className="flex flex-1 min-w-0 flex-nowrap lg:flex-wrap items-center gap-1 overflow-x-auto corvo-no-scrollbar whitespace-nowrap">
                 {(
                   [
-                    { id: "orders", label: `Orders (${orders.length})` },
+                    { id: "orders", label: `Orders (${visibleOrders.length})` },
                     { id: "portfolio", label: `Portfolio` },
                     { id: "deposit", label: `Deposit` },
                     { id: "card", label: `PnL Card` },
@@ -2391,7 +2398,7 @@ export function TradeView({
                     </div>
                   )}
 
-                  {orders.length === 0 ? (
+                  {visibleOrders.length === 0 ? (
                     <div className="flex flex-col sm:flex-row items-center gap-4 rounded-lg border border-[#1d2636] bg-[#0b0f16]/80 p-3.5 text-center sm:text-left">
                       <Premium3DStage
                         src="/illustrations/hero-ledger.webp"
@@ -2411,6 +2418,7 @@ export function TradeView({
                       </div>
                     </div>
                   ) : (
+                    <div className="overflow-x-auto -mx-2 px-2">
                     <table className="w-full min-w-[460px] text-left">
                       <thead className="border-b border-[#1d2636] text-[10px] uppercase text-[#8c98ad]">
                         <tr>
@@ -2422,7 +2430,7 @@ export function TradeView({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#1d2636] tabular-nums">
-                        {orders.map((ord) => (
+                        {visibleOrders.map((ord) => (
                           <tr key={ord.id} className="hover:bg-[#0b0f16]">
                             <td className="px-2 py-2 font-bold text-[#f4f5f7]">
                               <span
@@ -2509,6 +2517,7 @@ export function TradeView({
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               )}
@@ -3456,7 +3465,19 @@ export function TradeView({
             )}
 
             {/* PRIMARY EXECUTION BUTTON IMMEDIATELY ACCESSIBLE */}
-            {!paperMode && (!walletAddress || walletKind === "telegram") ? (
+            {!canExecuteCurrentSide ? (
+              <button
+                type="button"
+                disabled
+                className="w-full min-h-[44px] rounded-md border border-[#ef4444]/50 bg-[#ef4444]/15 px-4 py-2.5 text-xs font-bold text-[#fca5a5] cursor-not-allowed"
+              >
+                {gateLoading
+                  ? "Evaluating CoinGecko Gate..."
+                  : side === "buy"
+                  ? `Buy Blocked by Gate${gateResult?.failed?.[0] ? ` (${gateResult.failed[0].replace(/_/g, " ")})` : ""}`
+                  : "Sell Blocked"}
+              </button>
+            ) : !paperMode && (!walletAddress || walletKind === "telegram") ? (
               <button
                 type="button"
                 onClick={() => setWalletModalOpen(true)}
@@ -3658,13 +3679,13 @@ export function TradeView({
         </aside>
       </div>
 
-      {/* STICKY ANIMATED GLOW MOBILE BUY / SELL EXECUTION DOCK (< lg), hidden on Trade Ticket so primary CTA is unobstructed */}
-      {mobilePane !== "trade" && (
+      {/* STICKY ANIMATED GLOW MOBILE BUY / SELL EXECUTION DOCK (< lg), shown only on Chart & Gate so Trade Ticket and Ledger tables are unobstructed */}
+      {mobilePane === "chart" && (
         <div className="lg:hidden fixed inset-x-0 bottom-[53px] z-40 border-t border-[#2b374d] bg-[#06080c]/95 px-3 py-2 backdrop-blur-md shadow-[0_-10px_28px_rgba(0,0,0,0.78)]">
         <div className="mx-auto grid max-w-lg grid-cols-2 gap-2.5 font-mono text-xs">
           <button
             type="button"
-            disabled={execLoading && side === "buy"}
+            disabled={(execLoading && side === "buy") || Boolean(gateResult && !gateResult.pass)}
             onClick={() => {
               setSide("buy");
               setQuoteData(null);
@@ -3673,16 +3694,18 @@ export function TradeView({
               setMobilePane("trade");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className={`corvo-btn-buy flex min-h-[44px] items-center justify-between rounded-md border border-[#22c55e] px-3 py-2 font-bold text-[#06080c] ${
-              gateResult && !gateResult.pass ? "opacity-75" : ""
+            className={`flex min-h-[44px] items-center justify-between rounded-md border px-3 py-2 font-bold ${
+              gateResult && !gateResult.pass
+                ? "border-[#ef4444]/50 bg-[#ef4444]/15 text-[#fca5a5] cursor-not-allowed"
+                : "corvo-btn-buy border-[#22c55e] text-[#06080c]"
             }`}
           >
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#06080c] animate-pulse" />
-              <span className="uppercase tracking-wide">Buy</span>
+              <span className={`h-2 w-2 rounded-full ${gateResult && !gateResult.pass ? "bg-[#ef4444]" : "bg-[#06080c] animate-pulse"}`} />
+              <span className="uppercase tracking-wide">{gateResult && !gateResult.pass ? "Locked" : "Buy"}</span>
             </span>
             <span className="rounded bg-[#06080c]/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
-              ${sizeInput || "100"}
+              {gateResult && !gateResult.pass ? "Gate" : `$${sizeInput || "100"}`}
             </span>
           </button>
 
@@ -4072,7 +4095,7 @@ export function TradeView({
                       </div>
                       <div className="border-t border-[#1d2636] pt-2">
                         <div className="text-[10px] uppercase text-[#7c899e]">Tracked Orders</div>
-                        <div className="mt-0.5 font-bold text-[#f97316]">{orders.length}</div>
+                        <div className="mt-0.5 font-bold text-[#f97316]">{visibleOrders.length}</div>
                       </div>
                       <div className="border-t border-[#1d2636] pt-2">
                         <div className="text-[10px] uppercase text-[#7c899e]">Open Approvals</div>
