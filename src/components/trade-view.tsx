@@ -563,6 +563,7 @@ export function TradeView({
   const [delegationsLoading, setDelegationsLoading] = useState(false);
   const [revokeStatus, setRevokeStatus] = useState<string | null>(null);
   const [copiedMint, setCopiedMint] = useState(false);
+  const [copiedBlink, setCopiedBlink] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UnifiedTokenResult[]>([]);
@@ -2103,6 +2104,54 @@ export function TradeView({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {gateResult?.solanaSecurity?.checked && (
+                  <span
+                    title={`Verified via Solana RPC (${gateResult.solanaSecurity.endpointLabel})`}
+                    className={`inline-flex min-h-[28px] items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      gateResult.solanaSecurity.permanentDelegate || gateResult.solanaSecurity.nonTransferable
+                        ? "border-[#ef4444]/60 bg-[#ef4444]/15 text-[#fca5a5]"
+                        : "border-[#22c55e]/40 bg-[#22c55e]/10 text-[#86efac]"
+                    }`}
+                  >
+                    {gateResult.solanaSecurity.isToken2022
+                      ? gateResult.solanaSecurity.permanentDelegate
+                        ? "Token-2022: Delegate Risk"
+                        : gateResult.solanaSecurity.nonTransferable
+                        ? "Token-2022: Non-Transferable"
+                        : "Token-2022 Clean"
+                      : "SPL Token Clean"}
+                  </span>
+                )}
+                {gateResult?.exitCheck?.available && (
+                  <span
+                    title={gateResult.exitCheck.note}
+                    className={`inline-flex min-h-[28px] items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                      gateResult.exitCheck.sellable
+                        ? "border-[#0052FF]/50 bg-[#0052FF]/15 text-[#93c5fd]"
+                        : "border-[#ef4444]/60 bg-[#ef4444]/15 text-[#fca5a5]"
+                    }`}
+                  >
+                    {gateResult.exitCheck.sellable
+                      ? `Exit OK${gateResult.exitCheck.roundTripLossBps !== null ? ` · ${gateResult.exitCheck.roundTripLossBps} bps RT` : ""}`
+                      : "Exit Blocked"}
+                  </span>
+                )}
+                {gateResult?.token && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const actionUrl = `https://corvoflash.xyz/api/actions/gate?token=${encodeURIComponent(gateResult.token)}&size=${encodeURIComponent(sizeInput || "50")}`;
+                      const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}`;
+                      navigator.clipboard?.writeText(blinkUrl).catch(() => {});
+                      setCopiedBlink(true);
+                      setTimeout(() => setCopiedBlink(false), 2200);
+                    }}
+                    title="Copy Solana Action / Dialect Blink URL for this gated pool"
+                    className="inline-flex min-h-[28px] items-center gap-1 rounded border border-[#0052FF]/50 bg-[#06080c] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#93c5fd] hover:border-[#f97316] hover:text-[#fb923c]"
+                  >
+                    <span>{copiedBlink ? "Blink Copied" : "Copy Blink"}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setGateProofOpen((v) => !v)}

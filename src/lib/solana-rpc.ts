@@ -120,3 +120,109 @@ export async function getSolanaAccountBalance(address: string): Promise<{
   );
   return data;
 }
+
+export interface SolanaMintSecurity {
+  checked: boolean;
+  program: "spl-token" | "spl-token-2022" | "unknown";
+  isToken2022: boolean;
+  permanentDelegate: boolean;
+  transferHook: boolean;
+  nonTransferable: boolean;
+  transferFeeBps: number | null;
+  extensions: string[];
+  endpointLabel: string;
+}
+
+export async function getSolanaMintSecurity(mint: string): Promise<SolanaMintSecurity> {
+  const { data } = await serverCache.getOrFetch(
+    `rpc:solana:mint-sec:${mint}`,
+    300_000,
+    async () => {
+      const res = await callSolanaRpcWithFailover<{
+        value?: {
+          owner?: string;
+          data?: {
+            program?: string;
+            parsed?: {
+              info?: {
+                extensions?: Array<{
+                  extension?: string;
+                  state?: Record<string, unknown>;
+                }>;
+              };
+            };
+          };
+        } | null;
+      }>("getAccountInfo", [mint, { encoding: "jsonParsed", commitment: "confirmed" }]);
+
+      if (!res?.result?.value) {
+        return {
+          checked: false,
+          program: "unknown" as const,
+          isToken2022: false,
+          permanentDelegate: false,
+          transferHook: false,
+          nonTransferable: false,
+          transferFeeBps: null,
+          extensions: [],
+          endpointLabel: res?.endpointLabel ?? "NONE",
+        };
+      }
+
+      const owner = res.result.value.owner ?? "";
+      const parsedProgram = res.result.value.data?.program ?? "";
+      const isToken2022 =
+        owner === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" ||
+        parsedProgram === "spl-token-2022";
+      const program = isToken2022
+        ? ("spl-token-2022" as const)
+        : parsedProgram === "spl-token" || owner === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        ? ("spl-token" as const)
+        : ("unknown" as const);
+
+      const rawExts = res.result.value.data?.parsed?.info?.extensions ?? [];
+      const extNames: string[] = [];
+      let permanentDelegate = false;
+      let transferHook = false;
+      let nonTransferable = false;
+      let transferFeeBps: number | null = null;
+
+      for (const ext of rawExts) {
+        const name = String(ext?.extension ?? "").trim();
+        if (!name) continue;
+        extNames.push(name);
+        const lower = name.toLowerCase();
+        if (lower === "permanentdelegate" && ext.state?.delegate) {
+          permanentDelegate = true;
+        }
+        if (lower === "transferhook" && ext.state?.programId) {
+          transferHook = true;
+        }
+        if (lower === "nontransferable") {
+          nonTransferable = true;
+        }
+        if (lower === "transferfeeconfig") {
+          const newer = ext.state?.newerTransferFee as { transferFeeBasisPoints?: unknown } | undefined;
+          const older = ext.state?.olderTransferFee as { transferFeeBasisPoints?: unknown } | undefined;
+          const bps = Number(newer?.transferFeeBasisPoints ?? older?.transferFeeBasisPoints ?? NaN);
+          if (Number.isFinite(bps) && bps > 0) {
+            transferFeeBps = bps;
+          }
+        }
+      }
+
+      return {
+        checked: true,
+        program,
+        isToken2022,
+        permanentDelegate,
+        transferHook,
+        nonTransferable,
+        transferFeeBps,
+        extensions: extNames,
+        endpointLabel: res.endpointLabel,
+      };
+    }
+  );
+  return data;
+}

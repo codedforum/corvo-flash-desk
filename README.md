@@ -46,10 +46,20 @@ built from CoinGecko trade and candle data. Implementation: `/study?view=autopsy
 
 **5. Receipt verification that survives history pruning.** A reported swap signature is confirmed on
 chain, and once confirmed the signer set is persisted, so the verification stays true even after the
-public nodes prune the block. Implementation: `src/lib/receipt-store.ts` plus a ranked Helius and Alchemy
-RPC pool.
+public nodes prune the block. Implementation: `src/lib/receipt-store.ts` plus a ranked Helius, Alchemy,
+and verified PublicNode RPC failover pool.
 
-Nothing in this list is a mock-up: the gate, the grader, the audit, the autopsies, and the proof fills
+**6. Token-2022 backdoor & round-trip exit sellability checks.** Alongside CoinGecko's seven rules, the
+gate inspects the mint account on Solana RPC for `Token-2022` extensions (permanent delegate, transfer
+hook, non-transferable, transfer fees) and runs a live round-trip sell quote back to SOL to verify the
+token can actually be exited and measure round-trip spread in basis points. Implementation:
+`src/lib/solana-rpc.ts`, `src/lib/gate-service.ts`.
+
+**7. Spec-compliant Solana Actions & Dialect Blinks.** `GET /actions.json` and `GET/POST /api/actions/gate`
+expose the CoinGecko pre-trade gate and gated swap builder as a live Solana Action v2 Blink. Locked
+tokens are refused server-side before an unsigned transaction is ever returned.
+
+Nothing in this list is a mock-up: the gate, the grader, the audit, the autopsies, the Blink, and the proof fills
 are all served by the live API routes listed above.
 
 ## Four-surface workspace

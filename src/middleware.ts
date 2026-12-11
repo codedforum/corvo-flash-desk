@@ -11,8 +11,8 @@ function generateNonce(): string {
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-// Server to server routes that authenticate with their own token, not a browser session.
-const TOKEN_AUTH_PATHS = new Set(["/api/study/sync"]);
+// Server to server routes and public Solana Actions/Blinks endpoints that accept cross-origin POSTs.
+const TOKEN_AUTH_PATHS = new Set(["/api/study/sync", "/api/actions/gate"]);
 
 function isCrossSiteWrite(request: NextRequest): boolean {
   if (SAFE_METHODS.has(request.method)) return false;
@@ -97,7 +97,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico|icon.svg|opengraph-image|sitemap.xml|robots.txt).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|icon.svg|opengraph-image|sitemap.xml|robots.txt|actions.json).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

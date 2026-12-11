@@ -23,13 +23,25 @@ const globalForRpc = globalThis as unknown as {
 const state: Record<string, EndpointState> =
   globalForRpc.__corvoRpcState ?? (globalForRpc.__corvoRpcState = {});
 
+const VERIFIED_KEYLESS_FALLBACKS = [
+  "https://solana-rpc.publicnode.com",
+  "https://api.mainnet-beta.solana.com",
+  "https://api.mainnet.solana.com",
+];
+
 export function rpcEndpoints(): RpcEndpoint[] {
   const cfg = getConfig();
   const listed = String(cfg.SOLANA_RPC_URLS || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const all = [cfg.SOLANA_RPC_URL, ...listed, cfg.SOLANA_RPC_FALLBACK_1, cfg.SOLANA_RPC_FALLBACK_2].filter(Boolean);
+  const all = [
+    cfg.SOLANA_RPC_URL,
+    ...listed,
+    cfg.SOLANA_RPC_FALLBACK_1,
+    cfg.SOLANA_RPC_FALLBACK_2,
+    ...VERIFIED_KEYLESS_FALLBACKS,
+  ].filter(Boolean);
   const seen = new Set<string>();
   const out: RpcEndpoint[] = [];
   for (const url of all) {

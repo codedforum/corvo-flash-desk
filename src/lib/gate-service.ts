@@ -8,6 +8,7 @@ import { getConfig } from "./config";
 import { sanitizeHttpsUrl } from "./schemas";
 import { getStudyOverview } from "./study-service";
 import { findPersistedOrSeedFill } from "./proof-fills";
+import { getSolanaMintSecurity, type SolanaMintSecurity } from "./solana-rpc";
 
 const WSOL_MINT = "So11111111111111111111111111111111111111112";
 
@@ -61,6 +62,14 @@ export interface GateQuoteCheck {
   note: string;
 }
 
+export interface GateExitCheck {
+  available: boolean;
+  sellable: boolean;
+  roundTripLossBps: number | null;
+  exitRouteLabel: string | null;
+  note: string;
+}
+
 export interface GateTopHolderItem {
   address: string;
   percentage: number;
@@ -94,6 +103,8 @@ export interface GateEvaluationResult {
   checks: GateCheckItem[];
   failed: string[];
   quoteCheck: GateQuoteCheck;
+  solanaSecurity?: SolanaMintSecurity;
+  exitCheck?: GateExitCheck;
   fetchedAt: string;
   attribution: string;
   attributionUrl: string;
@@ -345,6 +356,26 @@ export async function evaluateTokenGate(
     note: safeSize > 0 ? "Quote check pending." : "Enter an order size in USD to compare route quote vs CoinGecko.",
   };
 
+  const solanaSecurityPromise = getSolanaMintSecurity(token).catch(() => ({
+    checked: false,
+    program: "unknown" as const,
+    isToken2022: false,
+    permanentDelegate: false,
+    transferHook: false,
+    nonTransferable: false,
+    transferFeeBps: null,
+    extensions: [],
+    endpointLabel: "NONE",
+  }));
+
+  let exitCheck: GateExitCheck = {
+    available: false,
+    sellable: true,
+    roundTripLossBps: null,
+    exitRouteLabel: null,
+    note: "Exit sellability check runs when buy quote succeeds.",
+  };
+
   if (safeSize > 0 && cgPriceUsd && cgPriceUsd > 0 && Number.isFinite(decimals)) {
     try {
       const solUsd = await getSolUsdPrice();
@@ -386,6 +417,52 @@ export async function evaluateTokenGate(
                   ? `Route quote is ${gapBps} bps above CoinGecko reference (threshold ${cfg.QUOTE_GAP_SIZE_DOWN_BPS} bps). Size down recommended.`
                   : `Route quote sits ${gapBps >= 0 ? `+${gapBps}` : gapBps} bps vs CoinGecko reference.`,
               };
+
+              // Live round-trip Exit Sellability check: can we sell these exact tokens back to SOL?
+              try {
+                const sellCtrl = new AbortController();
+                const sellTimer = setTimeout(() => sellCtrl.abort(), 2800);
+                try {
+                  const sr = await fetch(
+                    `${jupBase}/quote?inputMint=${encodeURIComponent(token)}&outputMint=${WSOL_MINT}&amount=${Math.floor(outAtoms)}&slippageBps=100`,
+                    { cache: "no-store", signal: sellCtrl.signal }
+                  );
+                  if (sr.ok) {
+                    const sq = (await sr.json()) as {
+                      outAmount?: string;
+                      routePlan?: Array<{ swapInfo?: { label?: string } }>;
+                    };
+                    const backLamports = Number(sq.outAmount ?? 0);
+                    if (backLamports > 0) {
+                      const lossBps = Math.max(0, Math.round((1 - backLamports / lamports) * 10_000));
+                      const exitLabel =
+                        (sq.routePlan ?? [])
+                          .map((r) => r.swapInfo?.label)
+                          .filter(Boolean)
+                          .join(" > ") || "Jupiter Exit";
+                      exitCheck = {
+                        available: true,
+                        sellable: true,
+                        roundTripLossBps: lossBps,
+                        exitRouteLabel: exitLabel,
+                        note: `Sellable back to SOL (${lossBps} bps round-trip spread via ${exitLabel}).`,
+                      };
+                    } else {
+                      exitCheck = {
+                        available: true,
+                        sellable: false,
+                        roundTripLossBps: null,
+                        exitRouteLabel: null,
+                        note: "No return route back to SOL at this size (possible unsellable / honeypot).",
+                      };
+                    }
+                  }
+                } finally {
+                  clearTimeout(sellTimer);
+                }
+              } catch {
+                // Keep exitCheck unavailable on transient timeout; never false-lock.
+              }
             }
           } else {
             quoteCheck.note = `Route quote unavailable (HTTP ${qr.status}). CoinGecko price remains $${cgPriceUsd.toPrecision(4)}.`;
@@ -399,7 +476,33 @@ export async function evaluateTokenGate(
     }
   }
 
-  const verdictStatus: GateEvaluationResult["verdictStatus"] = !verdict.pass
+  const solanaSecurity = await solanaSecurityPromise;
+  const finalChecks = [...verdict.checks];
+  const finalFailed = [...verdict.failed];
+
+  if (solanaSecurity.checked && solanaSecurity.isToken2022) {
+    const extSafe = !solanaSecurity.permanentDelegate && !solanaSecurity.nonTransferable;
+    finalChecks.push({
+      id: "token2022_safety",
+      label: "Token-2022 extensions safe",
+      pass: extSafe,
+      value: solanaSecurity.permanentDelegate
+        ? "Permanent Delegate"
+        : solanaSecurity.nonTransferable
+        ? "Non-Transferable"
+        : solanaSecurity.transferHook
+        ? "Transfer Hook"
+        : "Clean",
+      limit: "No backdoor",
+      raw: solanaSecurity.extensions.join(", ") || "clean",
+    });
+    if (!extSafe) {
+      finalFailed.push("token2022_safety");
+    }
+  }
+
+  const allPass = finalFailed.length === 0;
+  const verdictStatus: GateEvaluationResult["verdictStatus"] = !allPass
     ? "LOCKED"
     : quoteCheck.sizeDownRecommended
     ? "SIZE_DOWN"
@@ -437,11 +540,13 @@ export async function evaluateTokenGate(
     top10ExPoolPct,
     topHolders,
     sizeUsd: safeSize,
-    pass: verdict.pass,
+    pass: allPass,
     verdictStatus,
-    checks: verdict.checks,
-    failed: verdict.failed,
+    checks: finalChecks,
+    failed: finalFailed,
     quoteCheck,
+    solanaSecurity,
+    exitCheck,
     fetchedAt: tokenBundle.cache.updatedAt,
     attribution: "Data by CoinGecko API",
     attributionUrl: cfg.COINGECKO_ATTRIBUTION_URL,
