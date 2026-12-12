@@ -57,7 +57,7 @@ function ageMinutes(createdAt: string | null): number | null {
 function quoteLine(g: GateResponse): string {
   const q = g.quoteCheck;
   if (!q?.available || q.gapBps === null || q.gapBps === undefined) {
-    return "No route quote at this size, so the price check is skipped and the seven rules decide.";
+    return "No route quote at this size, so the price check is skipped and the gate rules decide.";
   }
   if (q.gapBps > 100) return `The route is ${q.gapBps} bps above CoinGecko's price, so the desk says size down.`;
   if (q.gapBps > 0) return `The route is ${q.gapBps} bps above CoinGecko's price, inside the 100 bps limit.`;
@@ -188,7 +188,7 @@ export function TradeDeskShowcase() {
                   </dt>
                   <dd className="text-[#a1adbf]">
                     {k === "UNLOCKED"
-                      ? "All seven checks pass and the route agrees with CoinGecko's price."
+                      ? "All CoinGecko & Token-2022 checks pass and the route agrees with CoinGecko's price."
                       : k === "SIZE_DOWN"
                       ? "Checks pass, but the route quote is over 100 bps above CoinGecko. Trade smaller."
                       : "A check failed. The button stays disabled and the failing rule is named."}
@@ -380,7 +380,7 @@ export function TradeDeskShowcase() {
               {gateState === "loading" && (
                 <p className="mt-3 flex items-center gap-2 font-mono text-xs text-[#a1adbf]">
                   <RefreshIcon className={`h-3.5 w-3.5 ${reduced ? "" : "animate-spin"}`} />
-                  Checking {selected?.symbol} against seven rules with CoinGecko token and holder data
+                  Checking {selected?.symbol} against CoinGecko token, holder, and Token-2022 rules
                 </p>
               )}
 
